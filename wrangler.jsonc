@@ -1,10 +1,20 @@
 {
-  // Cloudflare Workers static site. Every file in ./public is served as-is.
+  // Cloudflare Worker with static assets. Files in ./public are served as-is;
+  // src/worker.js handles page routes (for link previews), noindex headers, and the feedback form.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "beehive-diplomacy",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/", "/index.html", "/story/*", "/country/*", "/site/*", "/world", "/api/*"]
+  },
+  // Suggestions and error reports. View them in the Cloudflare dashboard:
+  // Storage & Databases → KV → beehive-diplomacy-feedback.
+  "kv_namespaces": [
+    { "binding": "FEEDBACK", "id": "609db1342c774386b17219cb67938df4" }
+  ],
+  "observability": { "enabled": true }
 }
