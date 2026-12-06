@@ -24,12 +24,17 @@
 
   const THREADS = {
     "five-eyes": { name: "Five Eyes", ids: ["826", "124", "036", "554"], text: "The intelligence alliance whose data runs through facilities like the NSA's Utah Data Center in Bluffdale.", site: "bluffdale" },
-    "f35": { name: "The F-35 coalition", ids: ["528", "578", "392", "380", "036"], text: "Allies who fly the same jet that Hill Air Force Base's wings fly, and who have trained in Utah's skies.", site: "hill-afb" },
-    "language": { name: "Language reach", ids: ["156", "643", "364", "410", "604", "484", "076", "250", "320"], text: "Hard languages and immersion languages that Utah's missionaries, schools and the 300th MI Brigade supply.", site: "byu" },
+    "trade": { name: "Governor's trade missions", ids: ["392", "410", "124", "554", "036", "372", "484", "756", "276"], text: "Countries Gov. Spencer Cox has visited with World Trade Center Utah delegations since 2024, plus Mexico, where he has led repeat missions.", site: "capitol" },
+    "people": { name: "Utahns abroad", ids: [], text: "Countries shaped by the Utahns profiled in People: industrialists, diplomats, church leaders and missionaries.", site: "temple-square" },
+    "language": { name: "Language reach", ids: ["156", "643", "364", "410", "604", "484", "076", "250", "320", "158"], text: "Hard languages and immersion languages that Utah's missionaries, schools and the 300th MI Brigade supply.", site: "byu" },
     "lakes": { name: "Dying saline lakes", ids: ["364", "398", "860"], text: "Lake Urmia and the Aral Sea: scientific partners and cautionary tales for the Great Salt Lake.", site: "gsl" },
     "pacific": { name: "The Pacific bloc", ids: ["776", "882", "554"], text: "Diaspora ties that connect Salt Lake City to the South Pacific outside Washington channels.", site: "west-valley" },
-    "brine": { name: "The brine shrimp trail", ids: ["704", "360"], text: "Fish farms whose harvests depend on artemia from the Great Salt Lake.", site: "gsl" }
+    "brine": { name: "The brine shrimp trail", ids: ["764", "156", "360", "218", "704", "860"], text: "Fish farms whose harvests depend on artemia from the Great Salt Lake.", site: "gsl" }
   };
+
+  THREADS.people.ids = [...new Set(stories.filter(s => s.pillar === "people").flatMap(s => s.countries))];
+  const NP = Object.keys(pillars).length;
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
   // ---------- State ----------
   const state = {
@@ -49,7 +54,7 @@
   function renderStats() {
     const countriesCount = Object.keys(countries).length;
     $("#stats").innerHTML = [
-      [stories.length, "stories"], [sites.length, "places in Utah"], [countriesCount, "countries"], [4, "pillars"]
+      [stories.filter(s => s.pillar !== "people").length, "articles"], [stories.filter(s => s.pillar === "people").length, "people"], [sites.length, "places in Utah"], [countriesCount, "countries"]
     ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
   }
 
@@ -59,7 +64,7 @@
       `<button class="chip" data-p="${k}" aria-pressed="true"><i style="background:${p.color}"></i>${p.short}</button>`).join("");
     wrap.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
       const k = b.dataset.p;
-      const all = state.pillars.size === 4;
+      const all = state.pillars.size === NP;
       // First click isolates a pillar; later clicks toggle.
       if (all) { state.pillars = new Set([k]); }
       else if (state.pillars.has(k)) { state.pillars.delete(k); if (!state.pillars.size) state.pillars = new Set(Object.keys(pillars)); }
@@ -76,6 +81,7 @@
   }
 
   function render() {
+    hidePop();
     svg.selectAll("*").remove();
     const [w, h] = size();
     svg.attr("viewBox", `0 0 ${w} ${h}`);
@@ -104,7 +110,7 @@
     const siteData = sites.filter(s => storiesBySite.has(s.id));
     const g = gZoom.append("g").selectAll("g.site").data(siteData, d => d.id).join("g")
       .attr("class", "site").attr("tabindex", 0).attr("role", "button")
-      .attr("aria-label", d => `${d.name}: ${(storiesBySite.get(d.id) || []).length} stories`)
+      .attr("aria-label", d => `${d.name}: ${(storiesBySite.get(d.id) || []).length} articles`)
       .attr("transform", d => `translate(${proj([d.lon, d.lat])})`);
     const inner = g.append("g").attr("class", "marker");
     inner.append("circle").attr("class", "halo").attr("r", d => radius(d) + 4).attr("stroke", d => pillarColor(sitePillar(d.id)));
@@ -117,12 +123,13 @@
     g.on("mouseenter focus", (e, d) => hoverSite(d, e))
       .on("mousemove", (e) => moveTip(e))
       .on("mouseleave blur", () => hoverSite(null))
-      .on("click", (e, d) => { e.stopPropagation(); select("site", d.id); })
-      .on("keydown", (e, d) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select("site", d.id); } });
+      .on("click", (e, d) => { e.stopPropagation(); select("site", d.id, e); })
+      .on("keydown", (e, d) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select("site", d.id, e); } });
 
     zoom = d3.zoom().scaleExtent([1, 12]).translateExtent([[-w, -h], [2 * w, 2 * h]])
       .on("zoom", e => {
         zoomT = e.transform;
+        if (e.sourceEvent) hidePop();
         gZoom.attr("transform", zoomT);
         gZoom.selectAll(".marker").attr("transform", `scale(${1 / zoomT.k})`);
         updateLabels();
@@ -130,9 +137,9 @@
         else if (state.selected?.type === "site") drawRays(siteById[state.selected.id]);
       });
     svg.call(zoom).on("dblclick.zoom", null);
-    svg.on("click", () => { if (state.selected) { state.selected = null; renderIntro(); drawRays(null); markActive(); } });
+    svg.on("click", () => { hidePop(); if (state.selected) { state.selected = null; renderIntro(); drawRays(null); markActive(); } });
     updateLabels();
-    $("#legend").innerHTML = `<div class="row">Hexagon size = number of stories</div><div class="row">Dotted rays point toward the countries a place reaches</div>`;
+    $("#legend").innerHTML = `<div class="row">Hexagon size = number of articles</div><div class="row">Dotted rays point toward the countries a place reaches</div>`;
     markActive();
   }
 
@@ -141,7 +148,7 @@
   function updateLabels() {
     // Show all labels when zoomed in; otherwise only the busiest places.
     gZoom.selectAll(".site-label").style("display", d =>
-      zoomT.k >= 2.6 || ["white-mesa", "topaz", "dugway", "spor", "uintas", "hill-afb", "usu", "millard"].includes(d.id) ? null : "none");
+      zoomT.k >= 2.6 || ["white-mesa", "topaz", "dugway", "spor", "hill-afb", "usu", "millard", "promontory", "park-city"].includes(d.id) ? null : "none");
   }
 
   function zoomTo(bounds) {
@@ -192,7 +199,7 @@
       .attr("stroke-dashoffset", 200).transition().duration(500).attr("stroke-dashoffset", 0);
     const lab = g.selectAll("g.lab").data(items).join("g").attr("class", "lab")
       .attr("transform", it => `translate(${it.label})`);
-    lab.append("circle").attr("r", 13).attr("fill", "#12141a").attr("stroke", color);
+    lab.append("circle").attr("r", 13).attr("class", "ray-dot").attr("stroke", color);
     lab.append("text").attr("class", "ray-label").attr("text-anchor", "middle").attr("dy", 5)
       .text(it => countries[it.id].flag);
     lab.append("title").text(it => countries[it.id].name);
@@ -205,7 +212,7 @@
     const flags = siteCountries(site.id).map(id => countries[id]?.flag).join(" ");
     tooltip.innerHTML = `<h4>${site.name}</h4><div class="place">${site.place}</div>
       <ul>${list.map(s => `<li><i style="background:${pillarColor(s.pillar)}"></i>${s.title}</li>`).join("") || "<li>No stories in the selected pillars</li>"}</ul>
-      ${flags ? `<div class="flags">${flags}</div>` : ""}<div class="cta">Click to explore</div>`;
+      ${flags ? `<div class="flags">${flags}</div>` : ""}<div class="cta">Click for the articles</div>`;
     showTip(e);
     drawRays(site);
   }
@@ -218,7 +225,7 @@
     gZoom.append("path").datum(d3.geoGraticule10()).attr("class", "graticule").attr("d", path);
 
     const maxTies = d3.max(Object.keys(countries), id => tieCount(id));
-    const color = d3.scaleLinear().domain([1, maxTies]).range(["#4a4128", "#F2B33D"]);
+    const color = d3.scaleLinear().domain([1, maxTies]).range([css("--tie-lo"), css("--honey")]);
     gZoom.append("g").selectAll("path").data(worldFeatures).join("path")
       .attr("class", d => "country" + (countries[d.id] ? " tied" : ""))
       .attr("d", path)
@@ -227,7 +234,7 @@
       .on("mouseenter", (e, d) => countries[d.id] && hoverCountry(d.id, e))
       .on("mousemove", e => moveTip(e))
       .on("mouseleave", () => hoverCountry(null))
-      .on("click", (e, d) => { e.stopPropagation(); if (countries[d.id]) select("country", d.id); });
+      .on("click", (e, d) => { e.stopPropagation(); if (countries[d.id]) select("country", d.id, e); });
 
     // Small island nations get a visible pin
     const islands = worldFeatures.filter(f => countries[f.id] && path.area(f) < 30);
@@ -235,7 +242,7 @@
       .attr("class", "island").attr("r", 5).attr("transform", d => `translate(${proj(d3.geoCentroid(d))})`)
       .on("mouseenter", (e, d) => hoverCountry(d.id, e)).on("mousemove", e => moveTip(e))
       .on("mouseleave", () => hoverCountry(null))
-      .on("click", (e, d) => { e.stopPropagation(); select("country", d.id); });
+      .on("click", (e, d) => { e.stopPropagation(); select("country", d.id, e); });
 
     gZoom.append("g").attr("class", "arcs");
     const pin = gZoom.append("g").attr("class", "utah-pin").attr("transform", `translate(${proj(UTAH)})`);
@@ -246,6 +253,7 @@
     zoom = d3.zoom().scaleExtent([1, 8]).translateExtent([[0, 0], [w, h]])
       .on("zoom", e => {
         zoomT = e.transform;
+        if (e.sourceEvent) hidePop();
         gZoom.attr("transform", zoomT);
         gZoom.selectAll(".island, .utah-pin").attr("transform", function (d) {
           const pt = d ? proj(d3.geoCentroid(d)) : proj(UTAH);
@@ -253,7 +261,7 @@
         });
       });
     svg.call(zoom).on("dblclick.zoom", null);
-    svg.on("click", () => { if (state.selected) { state.selected = null; renderIntro(); drawArcs(threadIds()); } });
+    svg.on("click", () => { hidePop(); if (state.selected) { state.selected = null; renderIntro(); drawArcs(threadIds()); } });
     $("#legend").innerHTML = `<div class="row"><span class="swatch"></span> more ties</div><div class="row">Scroll or pinch to zoom</div>`;
     drawArcs(threadIds());
   }
@@ -290,8 +298,8 @@
     }
     const c = countries[id];
     const list = activeStories(storiesByCountry.get(id) || []);
-    tooltip.innerHTML = `<h4>${c.flag} ${c.name}</h4><div class="place">${list.length} ${list.length === 1 ? "story" : "stories"} · ${c.ties.length} ties</div>
-      <ul>${c.ties.slice(0, 4).map(t => `<li><i style="background:var(--honey)"></i>${t}</li>`).join("")}</ul><div class="cta">Click to explore</div>`;
+    tooltip.innerHTML = `<h4>${c.flag} ${c.name}</h4><div class="place">${list.length} ${list.length === 1 ? "article" : "articles"} · ${c.ties.length} ties</div>
+      <ul>${c.ties.slice(0, 4).map(t => `<li><i style="background:var(--honey)"></i>${t}</li>`).join("")}</ul><div class="cta">Click for the articles</div>`;
     showTip(e);
     drawArcs([...new Set([...threadIds(), id])], id);
   }
@@ -336,12 +344,12 @@
   }
 
   function renderIntro() {
-    const picks = ["hill-afb", "brine-shrimp", "morocco-paradox", "familysearch"].map(id => storyById[id]);
+    const picks = ["brine-shrimp", "hill-afb", "huntsman-sr", "science"].map(id => storyById[id]);
     panel.innerHTML = state.mode === "utah" ? `
       <div class="intro"><div class="eyebrow">Utah in the World</div>
       <h3>Every place here has a foreign policy.</h3>
-      <ol class="how"><li>Hover over a hexagon to preview its stories. Dotted rays point toward the countries it reaches.</li>
-      <li>Click a place to pin it, then open a story to read it.</li><li>Switch to <b>The World</b> to start from a country instead.</li></ol>
+      <ol class="how"><li>Hover over a hexagon to preview its articles. Dotted rays point toward the countries it reaches.</li>
+      <li>Click a place for direct links to its articles.</li><li>Switch to <b>The World</b> to start from a country instead.</li></ol>
       <h5>Start here</h5>${picks.map(storyButton).join("")}</div>` : `
       <div class="intro"><div class="eyebrow">The World</div>
       <h3>Utah's ties, country by country.</h3>
@@ -357,7 +365,7 @@
       const list = activeStories(storiesBySite.get(s.id) || []);
       const reach = siteCountries(s.id);
       panel.innerHTML = `<div class="eyebrow">${s.place}</div><h3>${s.name}</h3>
-        <h5>${list.length} ${list.length === 1 ? "story" : "stories"}</h5>${list.map(storyButton).join("") || "<p>No stories in the selected pillars.</p>"}
+        <h5>${list.length} ${list.length === 1 ? "article" : "articles"}</h5>${list.map(storyButton).join("") || "<p>No articles in the selected pillars.</p>"}
         ${reach.length ? `<h5>Reaches</h5>${reach.map(id => `<button class="pill" data-country="${id}">${countries[id].flag} ${countries[id].name}</button>`).join("")}` : ""}`;
     } else {
       const c = countries[sel.id];
@@ -365,16 +373,17 @@
       const linkedSites = [...new Set(list.map(s => s.site))];
       panel.innerHTML = `<div class="flag-big">${c.flag}</div><h3>${c.name}</h3><p>${c.summary}</p>
         <h5>Ties to Utah</h5><ul class="ties">${c.ties.map(t => `<li>${t}</li>`).join("")}</ul>
-        ${list.length ? `<h5>Stories</h5>${list.map(storyButton).join("")}` : ""}
+        ${list.length ? `<h5>Articles</h5>${list.map(storyButton).join("")}` : ""}
         ${linkedSites.length ? `<h5>Where it happens in Utah</h5>${linkedSites.map(id => `<button class="pill" data-site="${id}">⬢ ${siteById[id].name}</button>`).join("")}` : ""}
-        ${c.research ? `<h5>Still to research</h5><div class="research">${c.research}</div>` : ""}`;
+        ${c.sources && c.sources.length ? `<h5>Sources</h5><ol class="src">${c.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join("")}</ol>` : ""}`;
     }
     wirePanel();
   }
 
-  function select(type, id) {
+  function select(type, id, ev) {
     state.selected = { type, id };
     renderSelection();
+    showPop(type, id, ev);
     if (type === "site") { markActive(); drawRays(siteById[id]); }
     else drawArcs([...new Set([...threadIds(), id])], id);
     setHash(`${type}/${id}`);
@@ -385,7 +394,7 @@
 
   function goSite(id) {
     setMode("utah");
-    select("site", id);
+    select("site", id, "defer");
     const s = siteById[id];
     const d = 0.5;
     zoomTo([[s.lon - d, s.lat + d * 0.75], [s.lon + d, s.lat - d * 0.75]]);
@@ -395,7 +404,7 @@
   // ---------- Modes & threads ----------
   function setMode(m) {
     if (state.mode === m) return;
-    state.mode = m; state.selected = null; state.hover = null; hideTip();
+    state.mode = m; state.selected = null; state.hover = null; hideTip(); hidePop();
     document.body.classList.toggle("mode-utah", m === "utah");
     document.body.classList.toggle("mode-world", m === "world");
     document.querySelectorAll(".modes button").forEach(b => b.setAttribute("aria-selected", b.dataset.mode === m));
@@ -415,11 +424,65 @@
     drawArcs(threadIds());
   }
 
+  // ---------- Popover: direct links on click ----------
+  const pop = $("#pop");
+  function hidePop() { pop.hidden = true; }
+  function popPoint(type, id) {
+    const ll = type === "site" ? [siteById[id].lon, siteById[id].lat] : countryCentroid[id];
+    return ll ? zoomT.apply(proj(ll)) : [40, 40];
+  }
+  function showPop(type, id, ev) {
+    if (ev === "defer") { setTimeout(() => showPop(type, id), 800); return; }
+    const all = type === "site" ? (storiesBySite.get(id) || []) : (storiesByCountry.get(id) || []);
+    const list = activeStories(all);
+    const head = type === "site"
+      ? `<h4>${siteById[id].name}</h4><div class="place">${siteById[id].place}</div>`
+      : `<h4>${countries[id].flag} ${countries[id].name}</h4><p class="sum">${countries[id].summary}</p>`;
+    pop.innerHTML = `<button class="x" aria-label="Close">×</button>${head}
+      ${list.map(s => `<button class="read" data-story="${s.id}"><i style="background:${pillarColor(s.pillar)}"></i><span>${s.title}</span><b>Read →</b></button>`).join("") || `<p class="sum">No articles in the selected pillars.</p>`}
+      ${type === "country" ? `<button class="more" data-more>See every tie to Utah in the panel</button>` : ""}`;
+    pop.hidden = false;
+    pop.querySelector(".x").onclick = hidePop;
+    pop.querySelectorAll("[data-story]").forEach(b => b.onclick = () => openStory(b.dataset.story));
+    const more = pop.querySelector("[data-more]");
+    if (more) more.onclick = () => { hidePop(); panel.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+    // position near the click, kept inside the map
+    const wrap = $(".map-wrap").getBoundingClientRect();
+    let x, y;
+    if (ev && ev.clientX) { x = ev.clientX - wrap.left; y = ev.clientY - wrap.top; }
+    else [x, y] = popPoint(type, id);
+    const pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let left = x + 18, top = y - 20;
+    if (left + pw > wrap.width - 12) left = x - pw - 18;
+    if (left < 12) left = Math.max(12, (wrap.width - pw) / 2);
+    top = Math.min(Math.max(12, top), wrap.height - ph - 12);
+    pop.style.left = left + "px"; pop.style.top = top + "px";
+    hideTip();
+  }
+
+  // ---------- Theme ----------
+  const themeBtn = $("#theme");
+  function syncThemeBtn() {
+    const t = document.documentElement.dataset.theme;
+    themeBtn.setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  }
+  themeBtn.addEventListener("click", () => {
+    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem("bd-theme", t); } catch (e) {}
+    syncThemeBtn();
+    const sel = state.selected;
+    render();
+    if (sel) { state.selected = sel; renderSelection(); if (sel.type === "site") { markActive(); drawRays(siteById[sel.id]); } else drawArcs([...new Set([...threadIds(), sel.id])], sel.id); }
+  });
+  syncThemeBtn();
+
   // ---------- Drawer ----------
   const drawer = $("#drawer"), scrim = $("#scrim");
   let lastFocus = null;
   function openStory(id) {
     const s = storyById[id]; if (!s) return;
+    hidePop();
     lastFocus = document.activeElement;
     const p = pillars[s.pillar];
     const siblings = stories.filter(x => x.pillar === s.pillar);
@@ -429,13 +492,14 @@
     drawer.style.setProperty("--c", p.color);
     drawer.innerHTML = `<button class="close" aria-label="Close">×</button>
       <div class="eyebrow">${p.name}</div><h2>${s.title}</h2><p class="dek">${s.dek}</p>
-      <div class="meta"><span class="status">Outline · from the blog plan</span>
+      <div class="readmeta">${Math.max(1, Math.round(s.body.join(" ").split(/\s+/).length / 200))} min read · ${s.sources.length} sources</div>
+      <div class="meta">
         <button class="pill" data-site="${s.site}">⬢ ${site.name}, ${site.place}</button>
         ${s.countries.filter(c => countries[c]).map(c => `<button class="pill" data-country="${c}">${countries[c].flag} ${countries[c].name}</button>`).join("")}</div>
       <div class="body">${s.body.map(t => `<p>${t}</p>`).join("")}</div>
       ${s.related ? `<p><button class="pill" data-story="${s.related}">Read: ${storyById[s.related].title}</button></p>` : ""}
       ${s.question ? `<div class="question"><small>The hard question</small><p>${s.question}</p></div>` : ""}
-      ${s.sources.length ? `<h5>Sources to start from</h5><ol class="sources">${s.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join("")}</ol>` : ""}
+      ${s.sources.length ? `<h5>Sources</h5><ol class="sources">${s.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join("")}</ol>` : ""}
       <div class="nav">${prev ? `<button data-story="${prev.id}">← Previous<strong>${prev.title}</strong></button>` : ""}
         ${next ? `<button data-story="${next.id}">Next →<strong>${next.title}</strong></button>` : ""}</div>`;
     drawer.querySelector(".close").addEventListener("click", closeStory);
@@ -477,7 +541,7 @@
   const searchEl = $("#search"), input = $("#search-input"), results = $("#search-results");
   let items = [], cursor = 0;
   const index = [
-    ...stories.map(s => ({ kind: "Story", label: s.title, sub: pillars[s.pillar].short, hay: `${s.title} ${s.dek} ${s.body.join(" ")}`, go: () => openStory(s.id) })),
+    ...stories.map(s => ({ kind: s.pillar === "people" ? "Person" : "Article", label: s.title, sub: pillars[s.pillar].short, hay: `${s.title} ${s.dek} ${s.body.join(" ")}`, go: () => openStory(s.id) })),
     ...sites.map(s => ({ kind: "Place", label: s.name, sub: s.place, hay: `${s.name} ${s.place}`, go: () => goSite(s.id) })),
     ...Object.entries(countries).map(([id, c]) => ({ kind: "Country", label: `${c.flag} ${c.name}`, sub: `${c.ties.length} ties`, hay: `${c.name} ${c.summary} ${c.ties.join(" ")}`, go: () => goCountry(id) }))
   ];
@@ -485,7 +549,7 @@
   function closeSearch() { searchEl.hidden = true; }
   function runSearch() {
     const q = input.value.trim().toLowerCase();
-    items = q ? index.filter(i => i.hay.toLowerCase().includes(q)).slice(0, 12) : index.filter(i => i.kind !== "Story").slice(0, 0).concat(index.filter(i => i.kind === "Story").slice(0, 8));
+    items = q ? index.filter(i => i.hay.toLowerCase().includes(q)).slice(0, 12) : index.filter(i => i.kind === "Article" || i.kind === "Person").slice(0, 8);
     cursor = 0;
     results.innerHTML = items.map((it, i) => `<li role="option" aria-selected="${i === cursor}" data-i="${i}">${it.label}<small>${it.kind} · ${it.sub}</small></li>`).join("") || `<li>No matches</li>`;
     results.querySelectorAll("li[data-i]").forEach(li => li.addEventListener("click", () => { closeSearch(); items[+li.dataset.i].go(); }));
@@ -501,7 +565,7 @@
   $("#open-search").addEventListener("click", openSearch);
   document.addEventListener("keydown", e => {
     if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); openSearch(); }
-    if (e.key === "Escape") { if (!searchEl.hidden) closeSearch(); else if (drawer.classList.contains("open")) closeStory(); }
+    if (e.key === "Escape") { if (!searchEl.hidden) closeSearch(); else if (drawer.classList.contains("open")) closeStory(); else hidePop(); }
   });
 
   // ---------- Hash routing ----------
