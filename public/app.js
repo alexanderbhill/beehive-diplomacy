@@ -577,8 +577,9 @@
   }
   function route() {
     const [type, id] = location.hash.slice(1).split("/");
-    if (type === "story" && storyById[id]) openStory(id);
-    else if (type === "site" && siteById[id]) goSite(id);
+    if (type === "story" && storyById[id]) { openStory(id); return; }
+    if (drawer.classList.contains("open")) { drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); scrim.hidden = true; }
+    if (type === "site" && siteById[id]) goSite(id);
     else if (type === "country" && countries[id]) goCountry(id);
     else if (type === "world") setMode("world");
   }
