@@ -2,7 +2,11 @@
 // - Serves index.html with per-page titles and preview tags for shared links (/story/…, /country/…, /site/…)
 // - Tells search engines not to index the site
 // - Accepts suggestions and error reports at POST /api/feedback and stores them in KV
-import "../public/data/stories.js";
+import "../public/data/core.js";
+import "../public/data/stories-gov-trade-defense.js";
+import "../public/data/stories-faith-edu.js";
+import "../public/data/stories-heritage.js";
+import "../public/data/stories-civic-people.js";
 
 const BD = globalThis.BD;
 const SITE = "Beehive Diplomacy";

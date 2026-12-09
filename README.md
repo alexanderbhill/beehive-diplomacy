@@ -1,32 +1,31 @@
 # Beehive Diplomacy
 
-Utah's foreign relations, mapped place by place.
+The people and places that tie Utah to the rest of the world, mapped place by place.
 
-An interactive site where every article lives on a map. Tap or click a place in Utah (Hill AFB, Dugway, Temple Square, Spanish Fork…) to see its articles, with dotted rays pointing toward the countries it reaches. Switch to **The World** to start from a country instead: arcs draw back to Utah, and the panel lists every tie, article, and Utah site involved.
+Every story lives on a map. Tap a hexagon in Utah to see its stories, with dotted rays pointing toward the countries it reaches. Switch to **The World** to start from a country instead: arcs draw back to Utah, and the panel lists every story and tie.
 
 ## What's in it
 
-- **Utah view**: hexagons sized by article count and colored by category; bearing-accurate rays to partner countries; tapping a crowded spot zooms in or lists the nearby places; a "Jump to a place" menu for keyboard and screen-reader users.
-- **World view**: countries shaded by number of ties; threads (Five Eyes, European roots, Utahns abroad, language reach, nonprofit partners, saline lake science, the Pacific bloc, the brine shrimp trail); a "Jump to a country" menu.
-- **Categories**: State Government & Law, Defense & Security, Trade & Resources, Church & Missionaries, Universities & Science, Heritage & Culture, Nonprofits & Citizen Diplomacy, and People.
-- **People**, **Every article by category**, **Strengthen the ties yourself**, and **How ties were chosen** sections.
-- **Suggestions and error reports**: a form posts to `/api/feedback`, which stores each note in the `beehive-diplomacy-feedback` KV namespace. Read them in the Cloudflare dashboard under **Storage & Databases → KV**.
-- **Shareable links** with their own titles and previews: `/story/hill-afb`, `/country/morocco`, `/site/gsl`, `/world`. Old `#story/…` and `#country/504` links still work.
+- **Utah view**: hexagons sized by story count and colored by topic; one-tap topic chips that hide every other place; "Zoom to the Salt Lake Valley" and "Whole state"; on phones, a selection opens as a bottom sheet.
+- **World view**: countries shaded darker for more ties; networks (Five Eyes, Immigrant roots, Utahns abroad, Language reach, Nonprofit partners, Great Salt Lake), each with a clear "← All ties" way back.
+- **Menu**: a dropdown with every topic as an accordion of its stories, plus Get involved and the food map.
+- Below the map: **Stories** (accordions by topic; never filtered by the map), **People**, **Get involved**, a short note on how stories were chosen, and **Moments** (timeline) at the very bottom.
+- **Food map** at `/eat` ("Passport not required"): non-chain, internationally focused restaurants, markets, and cultural places across Utah, colored and filtered by continent.
+- **Suggestions and error reports**: a form posts to `/api/feedback`, which stores each note in the `beehive-diplomacy-feedback` KV namespace (Cloudflare dashboard → Storage & Databases → KV).
+- **Shareable links** with their own titles and previews: `/story/hill-afb`, `/country/morocco`, `/site/gsl`, `/world`.
 - **Not indexed by search engines** (`X-Robots-Tag: noindex` and a robots meta tag).
 
 ## Editing content
 
-Everything lives in `public/data/stories.js`:
+Content lives in `public/data/`:
 
-- `BD.pillars`: the categories, with a one-line description each.
-- `BD.sites`: places on the Utah map (approximate lon/lat; `label` is the short name drawn on the map).
-- `BD.countries`: keyed by ISO numeric code, with summary, ties, and sources. URL slugs come from the name.
-- `BD.stories`: each article's category, site, countries, title, dek, body paragraphs, and sources. People also have `role` and `years`.
-- `BD.timeline` and `BD.getInvolved`.
+- `core.js`: `BD.pillars` (topics), `BD.sites` (places on the Utah map), `BD.countries` (keyed by ISO numeric code; places that aren't modern countries, like the Kingdom of Hawaiʻi, carry a `point`), `BD.threads`, `BD.timeline`, and `BD.getInvolved`.
+- `stories-gov-trade-defense.js`, `stories-faith-edu.js`, `stories-heritage.js`, `stories-civic-people.js`: the stories, each with topic, site, countries, title, dek, body paragraphs, and sources. People also have `role` and `years`.
+- `eats.js`: the food map (`BD.eats` and `BD.eatSources`).
 
-House style: always use the Oxford comma, don't cite Wikipedia (cite the sources it uses), and avoid citing the same website twice in one article.
+House style: stories are stories (a narrative built from details in the records, little commentary); always use the Oxford comma; don't cite Wikipedia (cite the sources it uses); avoid citing the same website twice in one story.
 
-Edit the file and push; Cloudflare redeploys automatically.
+If you add a data file, add a `<script>` tag for it in `public/index.html` and an `import` in `src/worker.js`. Push to `main` and Cloudflare redeploys automatically.
 
 ## Run locally
 

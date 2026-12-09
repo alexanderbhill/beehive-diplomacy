@@ -1,0 +1,189 @@
+/* Beehive Diplomacy — Passport Not Required (food map) */
+(() => {
+  const { eats, eatSources } = BD;
+  const $ = s => document.querySelector(s);
+  const svg = d3.select("#map");
+  const tooltip = $("#tooltip"), panel = $("#panel");
+  const touch = matchMedia("(hover: none), (pointer: coarse)").matches;
+  const narrow = () => innerWidth < 760;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const CONT = {
+    "Africa": { color: "#D9603F", emoji: "🌍" },
+    "Asia": { color: "#D9708C", emoji: "🌏" },
+    "Europe": { color: "#4F96D8", emoji: "🌍" },
+    "North America": { color: "#D49A1E", emoji: "🌎" },
+    "South America": { color: "#4FA83A", emoji: "🌎" },
+    "Oceania": { color: "#2E9C94", emoji: "🌏" },
+    "Around the world": { color: "#8C6FE0", emoji: "🌐" }
+  };
+  eats.forEach((e, i) => e.id = i);
+  const state = { cont: "", selected: null };
+  let proj, zoom, gZoom, zoomT = d3.zoomIdentity, utahGeo;
+
+  // ---------- Stats, chips, list ----------
+  const countries = new Set(eats.map(e => e.country));
+  const towns = new Set(eats.map(e => e.address.split(",").slice(-1)[0].replace(/\(.*\)/, "").trim()));
+  $("#eat-stats").innerHTML = [[eats.length, "places"], [Object.keys(CONT).length - 1, "continents"], [towns.size, "towns"]]
+    .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
+
+  $("#cont-chips").innerHTML = `<button class="chip" data-c="" aria-pressed="true">Everywhere</button>` +
+    Object.entries(CONT).map(([k, c]) => `<button class="chip" data-c="${k}" aria-pressed="false"><i style="background:${c.color}"></i>${k} <span class="muted">${eats.filter(e => e.continent === k).length}</span></button>`).join("");
+  $("#cont-chips").querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => setCont(state.cont === b.dataset.c ? "" : b.dataset.c)));
+
+  const placeCard = e => `<button class="card eat-card" data-eat="${e.id}" style="--c:${CONT[e.continent].color}">
+      <div class="eyebrow">${esc(e.country)} · ${esc(e.kind)}</div><h4>${esc(e.name)}</h4><p>${esc(e.note)}</p><p class="addr">${esc(e.address)}</p></button>`;
+  $("#eat-list").innerHTML = Object.entries(CONT).map(([k, c]) => {
+    const list = eats.filter(e => e.continent === k).sort((a, b) => a.name.localeCompare(b.name));
+    return `<details class="topic" style="--c:${c.color}"><summary><span class="t-swatch"></span><span class="t-name">${k}<small>${[...new Set(list.map(e => e.country))].join(" · ")}</small></span><span class="t-count">${list.length}</span></summary>
+      <div class="index-grid">${list.map(placeCard).join("")}</div></details>`;
+  }).join("");
+  $("#eat-list").querySelectorAll("[data-eat]").forEach(b => b.addEventListener("click", () => select(+b.dataset.eat, true)));
+
+  function setCont(c) {
+    state.cont = c;
+    document.querySelectorAll("#cont-chips .chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.c === c));
+    gZoom?.selectAll(".site").classed("off", d => c && d.continent !== c);
+    if (state.selected != null && c && eats[state.selected].continent !== c) clear(); else if (state.selected == null) intro();
+    // Frame the places on this continent
+    if (c && zoom) {
+      const list = eats.filter(e => e.continent === c);
+      let [x0, x1] = d3.extent(list, e => e.lon), [y0, y1] = d3.extent(list, e => e.lat);
+      const padX = Math.max(0.03, (x1 - x0) * 0.15), padY = Math.max(0.025, (y1 - y0) * 0.15);
+      zoomTo([[x0 - padX, y1 + padY], [x1 + padX, y0 - padY]]); setZoomState(null);
+    } else if (zoom) { svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity); setZoomState("all"); }
+    const b = $("#banner");
+    b.hidden = !c;
+    b.innerHTML = c ? `<div><span><i style="background:${CONT[c].color}"></i>Showing <b>${c}</b> only</span><button data-clear>× Show all</button></div>` : "";
+    b.querySelector("[data-clear]")?.addEventListener("click", e => { e.stopPropagation(); setCont(""); });
+  }
+
+  // ---------- Panel ----------
+  function setPanel(html, sheet) {
+    panel.innerHTML = html;
+    panel.classList.toggle("sheet", !!sheet);
+    panel.scrollTop = 0;
+    panel.querySelector("[data-close]")?.addEventListener("click", e => { e.stopPropagation(); clear(); });
+    panel.querySelectorAll("[data-eat]").forEach(b => b.addEventListener("click", () => select(+b.dataset.eat)));
+  }
+  function intro() {
+    const list = state.cont ? eats.filter(e => e.continent === state.cont) : eats;
+    const picks = d3.shuffle(list.slice()).slice(0, 4);
+    setPanel(`<div class="eyebrow">${state.cont || "Where to start"}</div><h3>${state.cont ? `${list.length} places to try` : "Pick a hexagon, or try one of these."}</h3>
+      ${picks.map(e => `<button class="story-link" style="--c:${CONT[e.continent].color}" data-eat="${e.id}"><small>${esc(e.country)}</small><strong>${esc(e.name)}</strong><span>${esc(e.note)}</span></button>`).join("")}`);
+  }
+  function select(id, fromList) {
+    const e = eats[id];
+    if (state.cont && e.continent !== state.cont) setCont("");
+    state.selected = id;
+    gZoom.selectAll(".site").classed("active", d => d.id === id);
+    const [title, url] = eatSources[e.src] || [];
+    const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.name}, ${e.address.replace(/\(.*\)/, "")}, Utah`)}`;
+    setPanel(`<button class="panel-close" data-close aria-label="Close">×</button>
+      <div class="eyebrow" style="color:${CONT[e.continent].color}">${esc(e.continent)} · ${esc(e.country)}</div>
+      <h3>${esc(e.name)}</h3><p>${esc(e.note)}</p>
+      <p class="muted">${esc(e.kind)} · ${esc(e.address)}</p>
+      <div class="pill-list"><a class="pill" href="${maps}" target="_blank" rel="noopener">Directions ↗</a>${url ? `<a class="pill" href="${url}" target="_blank" rel="noopener">Source ↗</a>` : ""}</div>
+      ${title ? `<p class="muted small" style="margin-top:12px">Source: ${esc(title)}</p>` : ""}`, true);
+    if (fromList) {
+      const d = narrow() ? 0.03 : 0.06;
+      zoomTo([[e.lon - d, e.lat + d * 0.75], [e.lon + d, e.lat - d * 0.75]]);
+      $(".map-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+  function clear() { state.selected = null; gZoom?.selectAll(".site").classed("active", false); intro(); }
+
+  // ---------- Map ----------
+  const hexPts = r => d3.range(6).map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return [r * Math.cos(a), r * Math.sin(a)]; });
+  function render() {
+    svg.selectAll("*").remove();
+    const r = svg.node().getBoundingClientRect(), w = r.width, h = r.height;
+    svg.attr("viewBox", `0 0 ${w} ${h}`);
+    svg.append("rect").attr("class", "bg").attr("width", w).attr("height", h);
+    gZoom = svg.append("g");
+    const pad = narrow() ? 22 : 50;
+    proj = d3.geoConicConformal().parallels([38, 41.5]).rotate([111.6, 0]).fitExtent([[pad, pad * 0.75], [w - pad, h - pad * 0.75]], utahGeo.state);
+    const path = d3.geoPath(proj);
+    gZoom.append("path").datum(utahGeo.state).attr("class", "utah-state").attr("d", path).attr("vector-effect", "non-scaling-stroke");
+    gZoom.append("g").selectAll("path").data(utahGeo.counties).join("path").attr("class", "county").attr("d", path).attr("vector-effect", "non-scaling-stroke");
+    const R = narrow() ? 6 : 7.5;
+    const g = gZoom.append("g").selectAll("g").data(eats).join("g").attr("class", "site").attr("tabindex", 0).attr("role", "button")
+      .attr("aria-label", d => `${d.name}, ${d.country}`)
+      .attr("transform", d => `translate(${proj([d.lon, d.lat])})`)
+      .classed("off", d => state.cont && d.continent !== state.cont)
+      .classed("active", d => d.id === state.selected);
+    const m = g.append("g").attr("class", "marker");
+    m.append("circle").attr("class", "hit").attr("r", R + (touch ? 9 : 5));
+    m.append("circle").attr("class", "halo").attr("r", R + 4).attr("stroke", d => CONT[d.continent].color);
+    m.append("path").attr("class", "hex").attr("d", "M" + hexPts(R).join("L") + "Z").attr("fill", d => CONT[d.continent].color);
+    g.on("click", (e, d) => { e.stopPropagation(); clickPlace(d, e); })
+      .on("keydown", (e, d) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(d.id); } });
+    if (!touch) g.on("mouseenter", (e, d) => showTip(d, e)).on("mousemove", e => moveTip(e)).on("mouseleave", hideTip);
+
+    zoom = d3.zoom().scaleExtent([1, 60]).translateExtent([[-w, -h], [2 * w, 2 * h]]).on("zoom", e => {
+      zoomT = e.transform;
+      if (e.sourceEvent) setZoomState(null);
+      gZoom.attr("transform", zoomT);
+      gZoom.selectAll(".marker").attr("transform", `scale(${1 / zoomT.k})`);
+    });
+    svg.call(zoom).on("dblclick.zoom", null);
+    svg.on("click", () => { if (state.selected != null) clear(); });
+  }
+  // Crowded spots (several places in one building): zoom in, or list them
+  function clickPlace(d, e) {
+    const p = zoomT.apply(proj([d.lon, d.lat]));
+    const near = eats.filter(x => !(state.cont && x.continent !== state.cont)).filter(x => {
+      const q = zoomT.apply(proj([x.lon, x.lat]));
+      return Math.hypot(q[0] - p[0], q[1] - p[1]) < (touch ? 22 : 12);
+    });
+    if (near.length > 1 && zoomT.k < 40 && new Set(near.map(x => `${x.lon},${x.lat}`)).size > 1) {
+      svg.transition().duration(600).call(zoom.scaleBy, Math.min(4, 60 / zoomT.k), p);
+    } else if (near.length > 1) {
+      setPanel(`<button class="panel-close" data-close aria-label="Close">×</button><div class="eyebrow">Same address</div><h3>${near.length} places here</h3>
+        ${near.map(x => `<button class="story-link" style="--c:${CONT[x.continent].color}" data-eat="${x.id}"><small>${esc(x.country)}</small><strong>${esc(x.name)}</strong><span>${esc(x.address)}</span></button>`).join("")}`, true);
+    } else select(d.id);
+  }
+  function zoomTo(bounds) {
+    const r = svg.node().getBoundingClientRect();
+    const [[x0, y0], [x1, y1]] = bounds.map(p => proj(p));
+    const k = Math.min(60, 0.85 / Math.max(Math.abs(x1 - x0) / r.width, Math.abs(y1 - y0) / r.height));
+    svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity.translate(r.width / 2, r.height / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2));
+  }
+  function setZoomState(which) { document.querySelectorAll("[data-zoom]").forEach(b => b.setAttribute("aria-pressed", b.dataset.zoom === which)); }
+  const presets = { slv: [[-112.08, 40.82], [-111.78, 40.52]], uc: [[-111.9, 40.42], [-111.55, 40.15]] };
+  document.querySelectorAll("[data-zoom]").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.zoom === "all") svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
+    else zoomTo(presets[b.dataset.zoom]);
+    setZoomState(b.dataset.zoom);
+  }));
+
+  // ---------- Tooltip ----------
+  function showTip(d, e) {
+    tooltip.innerHTML = `<h4>${esc(d.name)}</h4><div class="place">${esc(d.country)} · ${esc(d.kind)}</div><ul><li>${esc(d.address)}</li></ul>`;
+    tooltip.classList.add("show"); moveTip(e);
+  }
+  function hideTip() { tooltip.classList.remove("show"); }
+  function moveTip(e) {
+    const wrap = $(".map-wrap").getBoundingClientRect();
+    let x = e.clientX - wrap.left + 16, y = e.clientY - wrap.top + 16;
+    if (x + tooltip.offsetWidth > wrap.width - 8) x = e.clientX - wrap.left - tooltip.offsetWidth - 16;
+    tooltip.style.left = Math.max(8, x) + "px"; tooltip.style.top = Math.max(8, Math.min(y, wrap.height - tooltip.offsetHeight - 8)) + "px";
+  }
+
+  // ---------- Theme ----------
+  const themeBtn = $("#theme");
+  const syncTheme = () => themeBtn.setAttribute("aria-label", document.documentElement.dataset.theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  themeBtn.addEventListener("click", () => {
+    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem("bd-theme", t); } catch (e) {}
+    syncTheme();
+  });
+  syncTheme();
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && state.selected != null) clear(); });
+
+  let rT, lastW = innerWidth;
+  window.addEventListener("resize", () => { if (touch && innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rT); rT = setTimeout(() => { render(); setZoomState("all"); }, 150); });
+
+  d3.json("/data/utah.json").then(u => { utahGeo = u; render(); intro(); });
+})();

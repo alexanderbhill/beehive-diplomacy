@@ -2,23 +2,24 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var t=localStorage.getItem("bd-theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>Beehive Diplomacy — Utah in the World</title>
-<meta name="description" content="An interactive map of Utah's ties abroad: the bases, campuses, congregations, companies, and communities that connect Utah to 53 countries.">
+<meta name="description" content="Stories of the people, towns, churches, schools, and businesses that tie Utah to the rest of the world, mapped place by place.">
 <meta name="robots" content="noindex, nofollow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Beehive Diplomacy">
 <meta property="og:title" content="Beehive Diplomacy — Utah in the World">
-<meta property="og:description" content="An interactive map of Utah's ties abroad: the bases, campuses, congregations, companies, and communities that connect Utah to 53 countries.">
+<meta property="og:description" content="Stories of the people, towns, churches, schools, and businesses that tie Utah to the rest of the world, mapped place by place.">
 <meta property="og:image" content="/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Beehive Diplomacy: a hexagon map of Utah with lines reaching out to the world">
+<meta property="og:image:alt" content="Beehive Diplomacy: a beehive inside a honeycomb, with a flight path circling the globe">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Beehive Diplomacy — Utah in the World">
-<meta name="twitter:description" content="An interactive map of Utah's ties abroad.">
+<meta name="twitter:description" content="Stories of the people and places that tie Utah to the world.">
 <meta name="twitter:image" content="/og-image.png">
+<meta name="theme-color" content="#12141a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,121 +32,121 @@
     <pattern id="honeycomb" width="28" height="48.5" patternUnits="userSpaceOnUse" patternTransform="scale(0.6)">
       <path d="M14 0 28 8.1v16.2L14 32.4 0 24.3V8.1zM14 32.4V48.5" fill="none" stroke="rgba(242,179,61,0.07)" stroke-width="1"/>
     </pattern>
+    <symbol id="logo" viewBox="0 0 40 40">
+      <path d="M20 2.6 35.1 11.3v17.4L20 37.4 4.9 28.7V11.3z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M12.2 28.6C12.2 19.2 15.2 12.6 20 12.6s7.8 6.6 7.8 16z" fill="currentColor"/>
+      <g fill="none" stroke="var(--bg)" stroke-width="1.25" stroke-linecap="round">
+        <path d="M14.6 17.6q5.4 1.9 10.8 0M13.1 22.4q6.9 2.1 13.8 0"/>
+        <path d="M20 12.8c-2.9 4.2-2.9 11.4 0 15.6M20 12.8c2.9 4.2 2.9 11.4 0 15.6" stroke-width="1"/>
+      </g>
+      <path d="M18.1 28.6a1.9 1.9 0 0 1 3.8 0z" fill="var(--bg)"/>
+      <path d="M10.6 29.6h18.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M10.4 19.5C9.6 11.8 14.8 7.6 20.4 7.9c3.6.2 6.4 1.9 7.9 4.4" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="0.1 2.3"/>
+      <circle cx="29" cy="13.6" r="1.5" fill="currentColor"/>
+    </symbol>
   </defs>
 </svg>
 
+<a class="skip" href="#map-section">Skip to the map</a>
+
 <header class="top">
   <a class="brand" href="/" aria-label="Beehive Diplomacy home">
-    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
-      <g fill="none" stroke="currentColor" stroke-linecap="round">
-        <circle cx="20" cy="20" r="18" stroke-width="1.5"/>
-        <ellipse cx="20" cy="20" rx="8.6" ry="18" stroke-width=".8" opacity=".5"/>
-        <path d="M4.3 11.5h31.4M2 20h36M4.3 28.5h31.4" stroke-width=".8" opacity=".5"/>
-      </g>
-      <g fill="currentColor" stroke="var(--bg)" stroke-width="1.1" paint-order="stroke">
-        <rect x="16.4" y="9.6" width="7.2" height="3.4" rx="1.7"/>
-        <rect x="14.1" y="13.2" width="11.8" height="3.6" rx="1.8"/>
-        <rect x="12.6" y="17" width="14.8" height="3.8" rx="1.9"/>
-        <rect x="12.1" y="21" width="15.8" height="3.9" rx="1.95"/>
-        <rect x="12.6" y="25.1" width="14.8" height="3.9" rx="1.95"/>
-        <rect x="10.8" y="29.2" width="18.4" height="1.8" rx=".9"/>
-      </g>
-      <path d="M18.3 29.2a1.7 1.7 0 0 1 3.4 0z" fill="var(--bg)"/>
-    </svg>
+    <svg class="mark" aria-hidden="true"><use href="#logo"/></svg>
     <span>Beehive Diplomacy</span>
   </a>
-  <nav class="modes" role="tablist" aria-label="Map view">
-    <button role="tab" id="tab-utah" aria-selected="true" data-mode="utah">Utah</button>
-    <button role="tab" id="tab-world" aria-selected="false" data-mode="world">The World</button>
+  <nav class="nav" aria-label="Sections">
+    <button class="nav-topics" id="topics-btn" aria-expanded="false" aria-controls="menu">Stories <span aria-hidden="true">▾</span></button>
+    <a href="#people-section">People</a>
+    <a href="#get-involved">Get involved</a>
+    <a href="/eat">Food map</a>
   </nav>
   <div class="top-actions">
-    <button class="ghost" id="surprise" title="Open a random article from the selected categories" aria-label="Surprise me: open a random article"><span class="long">Surprise me</span><span class="short" aria-hidden="true">Surprise</span></button>
-    <button class="ghost icon-btn" id="theme" aria-label="Switch to light mode" title="Light / dark"><span class="sun" aria-hidden="true">☀</span><span class="moon" aria-hidden="true">☾</span></button>
-    <button class="ghost search-btn" id="open-search" aria-label="Search articles, people, places, and countries"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg><span class="label">Search</span><kbd>/</kbd></button>
+    <button class="icon-btn" id="open-search" aria-label="Search stories, people, places, and countries" title="Search (/)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg></button>
+    <button class="icon-btn" id="theme" aria-label="Switch to light mode" title="Light / dark"><span class="sun" aria-hidden="true">☀</span><span class="moon" aria-hidden="true">☾</span></button>
+    <button class="icon-btn menu-btn" id="menu-btn" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <div class="menu-inner">
+      <p class="menu-label">Stories by topic</p>
+      <div id="menu-topics"></div>
+      <div class="menu-links">
+        <a href="#get-involved" class="menu-cta">Get involved →</a>
+        <a href="/eat">Food map</a>
+        <a href="#moments">Moments</a>
+        <button class="linkish" data-open-feedback="suggestion">Suggest a tie</button>
+      </div>
+    </div>
   </div>
 </header>
 
 <section class="hero">
-  <h1>Utah's foreign relations, mapped place by place.</h1>
-  <p class="lede">Utah's ties abroad run through Hill Air Force Base, the Pentagon's only linguist brigade, and a National Guard partnership with Morocco, as well as through its universities, congregations, businesses, and immigrant communities, not just through Washington. <span class="hint-utah" id="hint-utah"></span><span class="hint-world" id="hint-world"></span></p>
-  <p class="define">Here, <b>diplomacy</b> means any lasting relationship between people or institutions in Utah and another country: military, economic, educational, religious, cultural, or civic. These are selected examples, not a complete inventory. <a href="#about">How ties were chosen</a></p>
+  <p class="kicker">Utah in the World</p>
+  <h1>Utah has been making friends abroad since before it was a state.</h1>
+  <div class="lede">
+    <p>Diplomacy is the work of building trust between peoples so they can trade, learn, and solve problems together. We picture ambassadors and summits, but in Utah much of that work has been done by people who never carried a diplomatic passport: Welsh converts who formed a choir, Greek and Italian miners who built churches in Carbon County, a city that adopted a sister city in Japan, students in Provo who learned Korean and Tongan and carried them around the globe. This map follows each of those ties from the place in Utah where it began to the countries it reaches.</p>
+  </div>
   <div class="stats" id="stats"></div>
 </section>
 
-<section class="controls" aria-label="Map controls">
-  <div class="chips" id="pillar-chips" role="group" aria-label="Filter by category"></div>
-  <div class="group utah-only">
-    <button class="ghost small" id="zoom-wasatch" data-zoom="wasatch" aria-pressed="false">Zoom to the Wasatch Front</button>
-    <button class="ghost small" id="zoom-reset" data-zoom="all" aria-pressed="true">Whole state</button>
-    <label class="sr-only" for="jump-site">Jump to a place</label>
-    <select id="jump-site"></select>
+<section class="map-section" id="map-section" aria-label="Map">
+  <div class="map-bar">
+    <div class="seg modes" role="tablist" aria-label="Map view">
+      <button role="tab" aria-selected="true" data-mode="utah">Utah</button>
+      <button role="tab" aria-selected="false" data-mode="world">The World</button>
+    </div>
+    <div class="zooms utah-only">
+      <button class="ghost small" data-zoom="slv" aria-pressed="false"><span class="long">Zoom to the </span>Salt Lake Valley</button>
+      <button class="ghost small" data-zoom="all" aria-pressed="true">Whole state</button>
+    </div>
   </div>
-  <div class="group world-only threads">
-    <label for="thread">Thread</label>
-    <select id="thread"></select>
-    <label class="sr-only" for="jump-country">Jump to a country</label>
-    <select id="jump-country"></select>
-    <p class="thread-desc" id="thread-desc"></p>
+  <div class="chips" id="pillar-chips" role="group" aria-label="Show one topic on the map"></div>
+  <div class="chips threads world-only" id="thread-chips" role="group" aria-label="Show a network of countries"></div>
+
+  <div class="stage">
+    <div class="map-wrap">
+      <svg id="map" aria-label="Interactive map. Every story is also listed in the Stories section below."></svg>
+      <div class="banner" id="banner" hidden></div>
+      <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+      <div class="pop" id="pop" hidden></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
   </div>
-  <button class="ghost small reset-view">Reset map</button>
 </section>
 
-<main class="stage">
-  <div class="map-wrap">
-    <svg id="map" aria-label="Interactive map. Every place and country is also listed in the menus above and in the sections below."></svg>
-    <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
-    <div class="pop" id="pop" hidden></div>
-    <div class="legend" id="legend"></div>
-  </div>
-  <aside class="panel" id="panel" aria-live="polite"></aside>
-</main>
-
-<section class="timeline-wrap" aria-label="Timeline">
-  <h2 class="section-label">Moments</h2>
-  <div class="timeline" id="timeline"></div>
+<section class="stories-section" id="stories" aria-labelledby="stories-h">
+  <h2 class="section-title" id="stories-h">Stories</h2>
+  <p class="section-intro">Every story on the map, grouped by topic. Open a topic to browse.</p>
+  <div class="accordions" id="topics"></div>
 </section>
 
-<section class="people-wrap" aria-labelledby="people-h">
-  <h2 class="section-label" id="people-h">People</h2>
+<section class="stories-section" id="people-section" aria-labelledby="people-h">
+  <h2 class="section-title" id="people-h">People</h2>
   <p class="section-intro">Utahns who made a difference abroad: diplomats, a pilot, a justice, a senator, an advocate, and the church leaders and industrialists who opened doors governments couldn't.</p>
   <div class="people-grid" id="people"></div>
 </section>
 
-<section class="index" aria-labelledby="index-h">
-  <h2 class="section-label" id="index-h">Every article, by category</h2>
-  <div id="index"></div>
-</section>
-
 <section class="involved-wrap" id="get-involved" aria-labelledby="involved-h">
-  <h2 class="section-label" id="involved-h">Strengthen the ties yourself</h2>
-  <p class="section-intro">State-level diplomacy isn't only for governors. Here are ways any Utahn can build relationships with other countries without leaving the state.</p>
+  <h2 class="section-title" id="involved-h">Get involved</h2>
+  <p class="section-intro">You don't need a title to build a tie with another country. Start with one of these, without leaving Utah.</p>
   <div class="involved-grid" id="involved"></div>
 </section>
 
-<section class="about" id="about" aria-label="About and methodology">
-  <div>
-    <h2>How ties were chosen</h2>
-    <p>A tie is a documented, lasting relationship between a Utah place, institution, or person and another country. Each article starts from a place in Utah and links every claim to a public source: government records, university and church publications, court opinions, and news reporting. Figures are as the linked source reports them, for the year it names; estimates are labeled as estimates.</p>
-    <p>Places on the map are approximate, chosen to show where a story happens rather than an exact address. Countries are shaded by the number of ties and articles that mention them. The selection favors relationships that last over one-time visits, so routine trade missions are mentioned only where they matter to the story.</p>
-    <p>Content last reviewed: <b>December 2026</b>. Some relationships change quickly; if something here is out of date, please <button class="linkish" data-open-feedback="error">report it</button>.</p>
-  </div>
-  <div>
-    <h2>The categories</h2>
-    <ul class="key" id="pillar-key"></ul>
-  </div>
-  <div>
-    <h2>Threads on the world map</h2>
-    <p>Threads draw one network of countries at once, such as the Five Eyes intelligence partners or the countries whose immigrants founded Utah towns. Picking a thread doesn't hide anything; it adds arcs on top of the full map. Use <b>Reset map</b> to clear it.</p>
-    <h2>Contact</h2>
-    <p>Beehive Diplomacy is written by Alexander Hill. Know a tie that's missing, a broken link, or a mistake? Use the buttons below. Every note goes straight to the editor.</p>
-    <p><button class="ghost small" data-open-feedback="suggestion">Suggest a tie</button> <button class="ghost small" data-open-feedback="error">Report an error or broken link</button></p>
-  </div>
+<section class="method" aria-label="How these stories were chosen">
+  <h2 class="section-title small">How these stories were chosen</h2>
+  <p>Each story is a lasting relationship between a place, group, or person in Utah and another country, drawn from public records, church and university histories, and news reporting, with sources listed at the end. Map locations are approximate. Know one we missed, or spot a mistake?</p>
+  <p class="buttons"><button class="ghost small" data-open-feedback="suggestion">Suggest a tie</button> <button class="ghost small" data-open-feedback="error">Report an error</button></p>
+</section>
+
+<section class="timeline-wrap" id="moments" aria-labelledby="moments-h">
+  <h2 class="section-title" id="moments-h">Moments</h2>
+  <div class="timeline" id="timeline"></div>
 </section>
 
 <footer class="foot">
-  <p>Beehive Diplomacy by Alexander Hill. Every article links to its sources.</p>
-  <p class="small">Map data: Natural Earth via world-atlas, U.S. Census via us-atlas. Site locations are approximate.</p>
-  <div class="actions"><button class="ghost small" data-open-feedback="suggestion">Suggest a tie</button><button class="ghost small" data-open-feedback="error">Report an error</button></div>
+  <a class="brand small" href="/"><svg class="mark" aria-hidden="true"><use href="#logo"/></svg><span>Beehive Diplomacy</span></a>
+  <p>By Alexander Hill.</p>
+  <p class="small">Map data: Natural Earth via world-atlas, U.S. Census via us-atlas.</p>
 </footer>
 
 <div class="drawer-scrim" id="scrim" hidden></div>
@@ -154,7 +155,7 @@
 <div class="search" id="search" hidden role="dialog" aria-modal="true" aria-label="Search">
   <div class="search-box">
     <div class="search-head">
-      <input id="search-input" type="search" placeholder="Search articles, people, places, countries…" autocomplete="off" aria-label="Search articles, people, places, and countries" role="combobox" aria-controls="search-results" aria-expanded="true">
+      <input id="search-input" type="search" placeholder="Search stories, people, places, countries…" autocomplete="off" aria-label="Search stories, people, places, and countries" role="combobox" aria-controls="search-results" aria-expanded="true">
       <button id="search-close" aria-label="Close search">Close</button>
     </div>
     <ul id="search-results" role="listbox" aria-label="Results"></ul>
@@ -170,7 +171,7 @@
       <label><input type="radio" name="kind" value="suggestion" checked> A tie we're missing</label>
       <label><input type="radio" name="kind" value="error"> An error or broken link</label>
     </fieldset>
-    <label>About (optional)<input type="text" name="context" maxlength="200" placeholder="An article, place, or country"></label>
+    <label>About (optional)<input type="text" name="context" maxlength="200" placeholder="A story, place, or country"></label>
     <label>Your note<textarea name="message" required maxlength="4000"></textarea></label>
     <label>Source link (optional)<input type="url" name="source" maxlength="500" placeholder="https://"></label>
     <div class="row2">
@@ -184,7 +185,11 @@
 
 <script src="/vendor/d3.min.js"></script>
 <script src="/vendor/topojson-client.min.js"></script>
-<script src="/data/stories.js"></script>
+<script src="/data/core.js"></script>
+<script src="/data/stories-gov-trade-defense.js"></script>
+<script src="/data/stories-faith-edu.js"></script>
+<script src="/data/stories-heritage.js"></script>
+<script src="/data/stories-civic-people.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

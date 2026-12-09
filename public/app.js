@@ -1,6 +1,6 @@
 /* Beehive Diplomacy — interactive map */
 (() => {
-  const { pillars, sites, countries, stories, timeline, getInvolved } = BD;
+  const { pillars, sites, countries, stories, timeline, getInvolved, threads } = BD;
   const UTAH = [-111.9, 40.7];
   const SITE_TITLE = "Beehive Diplomacy — Utah in the World";
   const $ = s => document.querySelector(s);
@@ -8,11 +8,9 @@
   const tooltip = $("#tooltip");
   const panel = $("#panel");
   const touch = matchMedia("(hover: none), (pointer: coarse)").matches;
-  const narrow = () => innerWidth < 720;
+  const narrow = () => innerWidth < 760;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const slugify = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const point = touch ? "Tap" : "Hover over or click";
-  const pointLower = touch ? "tap" : "hover over or click";
 
   // ---------- Indexes ----------
   const siteById = Object.fromEntries(sites.map(s => [s.id, s]));
@@ -25,72 +23,75 @@
     if (!storiesByCountry.has(c)) storiesByCountry.set(c, []);
     storiesByCountry.get(c).push(s);
   }));
-  const siteCountries = id => [...new Set((storiesBySite.get(id) || []).flatMap(s => s.countries))];
-  const sitePillar = id => {
-    const list = storiesBySite.get(id) || [];
-    return d3.greatest(d3.rollups(list, v => v.length, s => s.pillar), d => d[1])?.[0] || "gov";
-  };
+  const siteCountries = id => [...new Set((storiesBySite.get(id) || []).flatMap(s => s.countries))].filter(c => countries[c]);
   const isPerson = s => s.pillar === "people";
-
-  const THREADS = {
-    "five-eyes": { name: "Five Eyes", ids: ["826", "124", "036", "554"], text: "The four allies that share signals intelligence with the U.S., whose data runs through facilities like the NSA's Utah Data Center.", site: "bluffdale" },
-    "heritage": { name: "European roots", ids: ["352", "756", "208", "752", "578", "300"], text: "Countries whose immigrants founded Utah towns and festivals: Iceland in Spanish Fork, Switzerland in Midway, Scandinavia in Sanpete, and Greece in Salt Lake City.", site: "spanish-fork" },
-    "people": { name: "Utahns abroad", ids: [], text: "Countries shaped by the Utahns profiled in People: diplomats, a pilot, a justice, industrialists, and church leaders.", site: "temple-square" },
-    "language": { name: "Language reach", ids: ["156", "643", "364", "410", "604", "484", "076", "250", "320", "158"], text: "Countries whose languages Utah's missionaries, immersion schools, and the 300th MI Brigade supply.", site: "byu" },
-    "nonprofits": { name: "Nonprofit partners", ids: ["466", "604", "524", "404", "068", "320", "608", "288", "222"], text: "Countries where Utah-based nonprofits run long-term village, health, and microcredit partnerships.", site: "nonprofits" },
-    "lakes": { name: "Saline lake science", ids: ["364", "398", "860"], text: "Lake Urmia and the Aral Sea: research partners and cautionary comparisons for the Great Salt Lake.", site: "gsl" },
-    "pacific": { name: "The Pacific bloc", ids: ["776", "882", "554"], text: "Diaspora ties that connect Salt Lake County to the South Pacific outside Washington channels.", site: "west-valley" },
-    "brine": { name: "The brine shrimp trail", ids: ["764", "156", "360", "218", "704", "860"], text: "Fish and shrimp farms whose harvests depend on brine shrimp cysts from the Great Salt Lake.", site: "gsl" }
-  };
-  THREADS.people.ids = [...new Set(stories.filter(isPerson).flatMap(s => s.countries))];
-  const NP = Object.keys(pillars).length;
+  threads.people.ids = [...new Set(stories.filter(isPerson).flatMap(s => s.countries))];
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const pillarColor = p => pillars[p].color;
 
   // ---------- State ----------
-  const state = { mode: "utah", pillars: new Set(Object.keys(pillars)), thread: "", selected: null, hover: null };
+  // pillar: "" means every topic; otherwise only that topic's places and countries show on the map.
+  const state = { mode: "utah", pillar: "", thread: "", selected: null, hover: null };
   let worldFeatures, utahGeo, countryCentroid = {};
   let proj, zoomT = d3.zoomIdentity, zoom, gZoom, gOverlay;
 
-  const activeStories = list => list.filter(s => state.pillars.has(s.pillar));
-  const pillarColor = p => pillars[p].color;
+  const matches = s => !state.pillar || s.pillar === state.pillar;
+  const activeStories = list => list.filter(matches);
+  // A place's color: the topic being shown, or else its most common topic
+  const sitePillar = id => {
+    const list = storiesBySite.get(id) || [];
+    if (state.pillar && list.some(s => s.pillar === state.pillar)) return state.pillar;
+    return d3.greatest(d3.rollups(list, v => v.length, s => s.pillar), d => d[1])?.[0] || "gov";
+  };
 
   // ---------- Header bits ----------
   function renderStats() {
     $("#stats").innerHTML = [
-      [stories.filter(s => !isPerson(s)).length, "articles"], [stories.filter(isPerson).length, "people"],
-      [sites.length, "places in Utah"], [Object.keys(countries).length, "countries"]
+      [stories.filter(s => !isPerson(s)).length, "stories"], [stories.filter(isPerson).length, "people"],
+      [sites.filter(s => storiesBySite.has(s.id)).length, "places in Utah"], [Object.keys(countries).length, "countries"]
     ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
-    $("#hint-utah").textContent = `${point} a place in Utah to see its articles and the countries it reaches.`;
-    $("#hint-world").textContent = `${point} a country to see what binds it to Utah.`;
   }
 
   function renderChips() {
-    const wrap = $("#pillar-chips");
-    wrap.innerHTML = Object.entries(pillars).map(([k, p]) =>
-      `<button class="chip" data-p="${k}" aria-pressed="true" title="${esc(p.desc)}"><i style="background:${p.color}"></i>${p.short}</button>`).join("") +
-      `<button class="chip clear" id="clear-filters" hidden>Show all</button>`;
-    wrap.querySelectorAll(".chip[data-p]").forEach(b => b.addEventListener("click", () => {
-      const k = b.dataset.p;
-      if (state.pillars.size === NP) state.pillars = new Set([k]);
-      else if (state.pillars.has(k)) { state.pillars.delete(k); if (!state.pillars.size) state.pillars = new Set(Object.keys(pillars)); }
-      else state.pillars.add(k);
-      syncChips(); applyFilters();
-    }));
-    $("#clear-filters").addEventListener("click", () => { state.pillars = new Set(Object.keys(pillars)); syncChips(); applyFilters(); });
-    $("#pillar-key").innerHTML = Object.values(pillars).map(p => `<li><i style="background:${p.color}"></i><b>${p.name}.</b> ${p.desc}</li>`).join("");
+    $("#pillar-chips").innerHTML = `<button class="chip" data-p="" aria-pressed="true">All topics</button>` +
+      Object.entries(pillars).map(([k, p]) =>
+        `<button class="chip" data-p="${k}" aria-pressed="false" title="${esc(p.desc)}"><i style="background:${p.color}"></i>${p.short}</button>`).join("");
+    $("#pillar-chips").querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => setPillar(state.pillar === b.dataset.p ? "" : b.dataset.p)));
+    $("#thread-chips").innerHTML = `<span class="chips-label">Networks:</span>` +
+      Object.entries(threads).map(([k, t]) => `<button class="chip" data-thread="${k}" aria-pressed="false" title="${esc(t.text)}">${esc(t.name)}</button>`).join("");
+    $("#thread-chips").querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => setThread(state.thread === b.dataset.thread ? "" : b.dataset.thread)));
   }
-  function syncChips() {
-    document.querySelectorAll(".chip[data-p]").forEach(c => c.setAttribute("aria-pressed", state.pillars.has(c.dataset.p)));
-    $("#clear-filters").hidden = state.pillars.size === NP;
+  function setPillar(p) {
+    state.pillar = p;
+    document.querySelectorAll("#pillar-chips .chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.p === p));
+    applyFilters();
+    syncBanner();
   }
 
-  function renderJumpLists() {
-    const byName = (a, b) => a.name.localeCompare(b.name);
-    $("#jump-site").innerHTML = `<option value="">Jump to a place…</option>` +
-      sites.filter(s => storiesBySite.has(s.id)).sort(byName).map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.place)})</option>`).join("");
-    $("#jump-country").innerHTML = `<option value="">Jump to a country…</option>` +
-      Object.values(countries).sort(byName).map(c => `<option value="${c.id}">${c.flag} ${esc(c.name)}</option>`).join("");
-    $("#thread").innerHTML = `<option value="">All ties</option>` + Object.entries(THREADS).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join("");
+  // Menu: one dropdown, topics as accordions, so every story is two taps away
+  function renderMenu() {
+    const order = Object.keys(pillars);
+    $("#menu-topics").innerHTML = order.map(k => {
+      const p = pillars[k], list = stories.filter(s => s.pillar === k);
+      return `<details class="menu-topic" style="--c:${p.color}"><summary><i></i>${p.name}<span>${list.length}</span></summary>
+        <ul>${list.map(s => `<li><button data-story="${s.id}">${esc(s.title)}</button></li>`).join("")}</ul></details>`;
+    }).join("");
+    const menu = $("#menu");
+    const btns = [$("#menu-btn"), $("#topics-btn")];
+    const setOpen = open => {
+      menu.hidden = !open;
+      btns.forEach(b => b.setAttribute("aria-expanded", open));
+      document.body.classList.toggle("menu-open", open);
+    };
+    btns.forEach(b => b.addEventListener("click", e => { e.stopPropagation(); setOpen(menu.hidden); }));
+    menu.addEventListener("click", e => {
+      const t = e.target.closest("[data-story], a, [data-open-feedback]");
+      if (t) setOpen(false);
+      if (t?.dataset.story) openStory(t.dataset.story);
+    });
+    document.addEventListener("click", e => { if (!menu.hidden && !menu.contains(e.target)) setOpen(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) setOpen(false); });
+    window.closeMenu = () => setOpen(false);
   }
 
   // ---------- Map setup ----------
@@ -107,12 +108,17 @@
     zoomT = d3.zoomIdentity;
     if (state.mode === "utah") renderUtah(w, h); else renderWorld(w, h);
     applyFilters();
-    if (!state.selected) renderIntro();
+    if (state.selected) renderSelection();
+    else if (state.thread && state.mode === "world") renderThreadPanel();
+    else renderIntro();
   }
 
   // ---------- Utah view ----------
+  const hexPts = r => d3.range(6).map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return [r * Math.cos(a), r * Math.sin(a)]; });
+  const radius = d => (narrow() ? 0.72 : 1) * (6 + 2.6 * Math.sqrt((storiesBySite.get(d.id) || []).length));
+
   function renderUtah(w, h) {
-    const pad = narrow() ? 26 : Math.max(70, Math.min(w, h) * 0.14);
+    const pad = narrow() ? 22 : Math.max(60, Math.min(w, h) * 0.1);
     proj = d3.geoConicConformal().parallels([38, 41.5]).rotate([111.6, 0])
       .fitExtent([[pad, pad * 0.75], [w - pad, h - pad * 0.75]], utahGeo.state);
     const path = d3.geoPath(proj);
@@ -120,29 +126,27 @@
     gZoom.append("path").datum(utahGeo.state).attr("class", "utah-state").attr("d", path).attr("vector-effect", "non-scaling-stroke");
     gZoom.append("g").selectAll("path").data(utahGeo.counties).join("path").attr("class", "county").attr("d", path).attr("vector-effect", "non-scaling-stroke");
 
-    const hex = r => d3.range(6).map(i => { const a = Math.PI / 3 * i - Math.PI / 2; return [r * Math.cos(a), r * Math.sin(a)]; });
-    const siteData = sites.filter(s => storiesBySite.has(s.id));
+    const siteData = sites.filter(s => storiesBySite.has(s.id))
+      .sort((a, b) => (storiesBySite.get(a.id).length) - (storiesBySite.get(b.id).length));
     const g = gZoom.append("g").selectAll("g.site").data(siteData, d => d.id).join("g")
       .attr("class", "site").attr("tabindex", 0).attr("role", "button")
-      .attr("aria-label", d => `${d.name}, ${d.place}: ${(storiesBySite.get(d.id) || []).length} articles`)
+      .attr("aria-label", d => `${d.name}, ${d.place}: ${storiesBySite.get(d.id).length} stories`)
       .attr("transform", d => `translate(${proj([d.lon, d.lat])})`);
     const inner = g.append("g").attr("class", "marker");
-    inner.append("circle").attr("class", "hit").attr("r", d => radius(d) + 8);
-    inner.append("circle").attr("class", "halo").attr("r", d => radius(d) + 4).attr("stroke", d => pillarColor(sitePillar(d.id)));
-    inner.append("path").attr("class", "hex").attr("d", d => "M" + hex(radius(d)).join("L") + "Z").attr("fill", d => pillarColor(sitePillar(d.id)));
-    // Labels on the side with room: right of the marker, or left when near the east edge or a crowded neighbor
+    inner.append("circle").attr("class", "hit").attr("r", d => radius(d) + (touch ? 10 : 6));
+    inner.append("circle").attr("class", "halo").attr("r", d => radius(d) + 4);
+    inner.append("path").attr("class", "hex").attr("d", d => "M" + hexPts(radius(d)).join("L") + "Z");
     const leftIds = new Set(["promontory", "white-mesa", "midway", "park-city", "grantsville", "garland"]);
     inner.append("text").attr("class", "site-label")
       .attr("text-anchor", d => (leftIds.has(d.id) || proj([d.lon, d.lat])[0] > w * 0.7) ? "end" : "start")
       .attr("x", function (d) { return (d3.select(this).attr("text-anchor") === "end" ? -1 : 1) * (radius(d) + 5); })
       .attr("y", 4).text(d => d.label || d.name.replace(/ \(.+\)/, ""));
+    colorSites();
 
-    if (!touch) {
-      g.on("mouseenter", (e, d) => hoverSite(d, e)).on("mousemove", e => moveTip(e)).on("mouseleave", () => hoverSite(null));
-    }
-    g.on("focus", (e, d) => hoverSite(d, e)).on("blur", () => hoverSite(null))
+    if (!touch) g.on("mouseenter", (e, d) => hoverSite(d, e)).on("mousemove", e => moveTip(e)).on("mouseleave", () => hoverSite(null));
+    g.on("focus", (e, d) => { if (!touch) hoverSite(d, e); }).on("blur", () => hoverSite(null))
       .on("click", (e, d) => { e.stopPropagation(); clickSite(d, e); })
-      .on("keydown", (e, d) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select("site", d.id, e); } });
+      .on("keydown", (e, d) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select("site", d.id); } });
 
     zoom = d3.zoom().scaleExtent([1, 24]).translateExtent([[-w, -h], [2 * w, 2 * h]])
       .on("zoom", e => {
@@ -155,24 +159,24 @@
         else if (state.selected?.type === "site") drawRays(siteById[state.selected.id]);
       });
     svg.call(zoom).on("dblclick.zoom", null);
-    svg.on("click", () => { hidePop(); if (state.selected) { state.selected = null; renderIntro(); drawRays(null); markActive(); setRoute(""); } });
+    svg.on("click", () => { hidePop(); if (state.selected) clearSelection(); });
     updateLabels();
-    $("#legend").innerHTML = `<div class="row wide">Hexagon size = number of articles; color = main category</div><div class="row wide">Dotted rays point toward the countries a place reaches</div><div class="row">${touch ? "Pinch" : "Scroll or pinch"} to zoom</div>`;
+    $("#legend").innerHTML = `<div class="row"><svg width="14" height="14" viewBox="-7 -7 14 14"><path d="M${hexPts(6).join("L")}Z" fill="var(--honey)"/></svg> Bigger hexagon = more stories</div><div class="row wide">Dotted rays point to the countries a place reaches</div>`;
     markActive();
   }
-
-  const radius = d => (narrow() ? 0.72 : 1) * (6 + 2.6 * Math.sqrt((storiesBySite.get(d.id) || []).length));
+  function colorSites() {
+    gZoom?.selectAll(".site .hex").attr("fill", d => pillarColor(sitePillar(d.id)));
+    gZoom?.selectAll(".site .halo").attr("stroke", d => pillarColor(sitePillar(d.id)));
+  }
 
   function updateLabels() {
-    // Show every label when zoomed in; otherwise only the places that stand alone.
-    const outlying = ["white-mesa", "topaz", "dugway", "spor", "hill-afb", "usu", "millard", "promontory", "park-city", "ephraim", "spanish-fork", "midway", "gsl"];
+    const outlying = ["white-mesa", "topaz", "dugway", "spor", "hill-afb", "usu", "millard", "promontory", "park-city", "ephraim", "spanish-fork", "midway", "gsl", "cedar-city", "hurricane-mesa", "winter-quarters", "helper", "sunnyside", "castle-gate"];
     const threshold = narrow() ? 4 : 2.6;
-    const labels = gZoom.selectAll(".site-label").style("display", d =>
-      zoomT.k >= threshold || (!narrow() && outlying.includes(d.id)) || (narrow() && zoomT.k >= 1.6 && outlying.includes(d.id)) ? null : "none");
-    // Hide labels that would collide with a busier place's label
+    const labels = gZoom.selectAll(".site:not(.off) .site-label").style("display", d =>
+      zoomT.k >= threshold || (!narrow() && outlying.includes(d.id)) || (narrow() && zoomT.k >= 1.6 && outlying.includes(d.id)) || (state.pillar && zoomT.k >= 1.4) ? null : "none");
     const shown = [];
     labels.filter(function () { return this.style.display !== "none"; }).nodes()
-      .sort((a, b) => (storiesBySite.get(d3.select(b).datum().id) || []).length - (storiesBySite.get(d3.select(a).datum().id) || []).length)
+      .sort((a, b) => storiesBySite.get(d3.select(b).datum().id).length - storiesBySite.get(d3.select(a).datum().id).length)
       .forEach(n => {
         const r = n.getBoundingClientRect();
         if (shown.some(q => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom && r.bottom > q.top)) n.style.display = "none";
@@ -194,24 +198,21 @@
   // Taps in crowded areas: offer a list of the nearby places instead of guessing.
   function clickSite(d, e) {
     const p = zoomT.apply(proj([d.lon, d.lat]));
-    const near = sites.filter(s => storiesBySite.has(s.id)).filter(s => {
+    const near = sites.filter(s => storiesBySite.has(s.id) && activeStories(storiesBySite.get(s.id)).length).filter(s => {
       const q = zoomT.apply(proj([s.lon, s.lat]));
-      return Math.hypot(q[0] - p[0], q[1] - p[1]) < (touch ? 30 : 14);
+      return Math.hypot(q[0] - p[0], q[1] - p[1]) < (touch ? 26 : 12);
     });
-    if (near.length > 6) {
-      // A dense cluster: zoom in around the tap so the places separate
-      hidePop();
-      svg.transition().duration(650).call(zoom.scaleBy, Math.min(4, 24 / zoomT.k), p);
-    } else if (near.length > 1) showChooser(near, e);
-    else select("site", d.id, e);
+    if (near.length > 6) { hidePop(); svg.transition().duration(650).call(zoom.scaleBy, Math.min(4, 24 / zoomT.k), p); }
+    else if (near.length > 1) showChooser(near, e);
+    else select("site", d.id);
   }
   function showChooser(list, ev) {
     hideTip();
     pop.innerHTML = `<button class="x" aria-label="Close">×</button><h4>${list.length} places here</h4><p class="sum">Pick one, or zoom in to separate them.</p>
-      ${list.map(s => `<button class="read" data-site="${s.id}"><i style="background:${pillarColor(sitePillar(s.id))}"></i><span>${esc(s.name)}</span><b>${(storiesBySite.get(s.id) || []).length}</b></button>`).join("")}`;
+      ${list.map(s => `<button class="read" data-site="${s.id}"><i style="background:${pillarColor(sitePillar(s.id))}"></i><span>${esc(s.name)}</span><b>${activeStories(storiesBySite.get(s.id)).length}</b></button>`).join("")}`;
     placePop(ev);
     pop.querySelector(".x").onclick = hidePop;
-    pop.querySelectorAll("[data-site]").forEach(b => b.onclick = e => { e.stopPropagation(); select("site", b.dataset.site, null); });
+    pop.querySelectorAll("[data-site]").forEach(b => b.onclick = e => { e.stopPropagation(); hidePop(); select("site", b.dataset.site); });
   }
 
   // Bearing-based rays out to the countries a site reaches
@@ -222,14 +223,14 @@
   function drawRays(site) {
     gOverlay.selectAll(".rays").remove();
     if (state.mode !== "utah" || !site) return;
-    const ids = siteCountries(site.id).filter(id => countryCentroid[id]);
+    const ids = [...new Set(activeStories(storiesBySite.get(site.id) || []).flatMap(s => s.countries))].filter(id => countryCentroid[id]);
     if (!ids.length) return;
     const [w, h] = size();
     const p = zoomT.apply(proj([site.lon, site.lat]));
     const c = [w / 2, h / 2];
     const R = Math.min(w, h) / 2 - 16;
     const color = pillarColor(sitePillar(site.id));
-    let items = ids.map(id => {
+    const items = ids.map(id => {
       const th = bearing([site.lon, site.lat], countryCentroid[id]);
       const d = [Math.sin(th), -Math.cos(th)];
       const fx = p[0] - c[0], fy = p[1] - c[1];
@@ -245,7 +246,7 @@
 
     const g = gOverlay.append("g").attr("class", "rays");
     g.selectAll("path").data(items).join("path").attr("class", "ray").attr("stroke", color)
-      .attr("d", it => `M${p}L${it.label}`).attr("stroke-dashoffset", 200).transition().duration(500).attr("stroke-dashoffset", 0);
+      .attr("d", it => `M${p}L${it.label}`);
     const lab = g.selectAll("g.lab").data(items).join("g").attr("class", "lab").attr("transform", it => `translate(${it.label})`)
       .attr("role", "button").attr("tabindex", 0).attr("aria-label", it => `Open ${countries[it.id].name}`)
       .on("click", (e, it) => { e.stopPropagation(); goCountry(it.id); });
@@ -258,10 +259,8 @@
     state.hover = site;
     if (!site) { hideTip(); drawRays(state.selected?.type === "site" ? siteById[state.selected.id] : null); return; }
     const list = activeStories(storiesBySite.get(site.id) || []);
-    const flags = siteCountries(site.id).map(id => countries[id]?.flag).join(" ");
     tooltip.innerHTML = `<h4>${esc(site.name)}</h4><div class="place">${esc(site.place)}</div>
-      <ul>${list.map(s => `<li><i style="background:${pillarColor(s.pillar)}"></i>${esc(s.title)}</li>`).join("") || "<li>No articles in the selected categories</li>"}</ul>
-      ${flags ? `<div class="flags">${flags}</div>` : ""}<div class="cta">${e?.type === "focus" ? "Press Enter" : "Click"} for the articles</div>`;
+      <ul>${list.slice(0, 6).map(s => `<li><i style="background:${pillarColor(s.pillar)}"></i>${esc(s.title)}</li>`).join("")}${list.length > 6 ? `<li class="more">+ ${list.length - 6} more</li>` : ""}</ul>`;
     showTip(e);
     drawRays(site);
   }
@@ -274,18 +273,22 @@
     gZoom.append("path").datum(d3.geoGraticule10()).attr("class", "graticule").attr("d", path);
 
     const maxTies = d3.max(Object.keys(countries), id => tieCount(id));
-    const color = d3.scaleLinear().domain([1, maxTies]).range([css("--tie-lo"), css("--honey")]);
+    // Darker = more ties, in both themes
+    const color = d3.scaleSequential().domain([1, maxTies]).interpolator(d3.interpolateRgb(css("--tie-lo"), css("--tie-hi")));
     const cs = gZoom.append("g").selectAll("path").data(worldFeatures).join("path")
       .attr("class", d => "country" + (countries[d.id] ? " tied" : ""))
       .attr("d", path).style("fill", d => countries[d.id] ? color(tieCount(d.id)) : null)
       .attr("vector-effect", "non-scaling-stroke")
-      .on("click", (e, d) => { e.stopPropagation(); if (countries[d.id]) select("country", d.id, e); });
+      .on("click", (e, d) => { e.stopPropagation(); if (countries[d.id]) select("country", d.id); });
     if (!touch) cs.on("mouseenter", (e, d) => countries[d.id] && hoverCountry(d.id, e)).on("mousemove", e => moveTip(e)).on("mouseleave", () => hoverCountry(null));
 
-    const islands = worldFeatures.filter(f => countries[f.id] && path.area(f) < (narrow() ? 10 : 30));
-    const is = gZoom.append("g").selectAll("circle").data(islands).join("circle")
-      .attr("class", "island").attr("r", touch ? 6 : 5).attr("transform", d => `translate(${proj(d3.geoCentroid(d))})`)
-      .on("click", (e, d) => { e.stopPropagation(); select("country", d.id, e); });
+    // Small countries and places that aren't modern countries get a dot
+    const dots = worldFeatures.filter(f => countries[f.id] && path.area(f) < (narrow() ? 10 : 30)).map(f => ({ id: f.id, ll: d3.geoCentroid(f) }))
+      .concat(Object.values(countries).filter(c => c.point).map(c => ({ id: c.id, ll: c.point })));
+    const is = gZoom.append("g").selectAll("circle").data(dots).join("circle")
+      .attr("class", "island").attr("r", touch ? 6 : 5).style("fill", d => color(tieCount(d.id)))
+      .attr("transform", d => `translate(${proj(d.ll)})`)
+      .on("click", (e, d) => { e.stopPropagation(); select("country", d.id); });
     if (!touch) is.on("mouseenter", (e, d) => hoverCountry(d.id, e)).on("mousemove", e => moveTip(e)).on("mouseleave", () => hoverCountry(null));
 
     gZoom.append("g").attr("class", "arcs");
@@ -299,19 +302,17 @@
         zoomT = e.transform;
         if (e.sourceEvent) hidePop();
         gZoom.attr("transform", zoomT);
-        gZoom.selectAll(".island, .utah-pin").attr("transform", function (d) {
-          const pt = d ? proj(d3.geoCentroid(d)) : proj(UTAH);
-          return `translate(${pt}) scale(${1 / zoomT.k})`;
-        });
+        gZoom.selectAll(".island").attr("transform", d => `translate(${proj(d.ll)}) scale(${1 / zoomT.k})`);
+        gZoom.selectAll(".utah-pin").attr("transform", `translate(${proj(UTAH)}) scale(${1 / zoomT.k})`);
       });
     svg.call(zoom).on("dblclick.zoom", null);
-    svg.on("click", () => { hidePop(); if (state.selected) { state.selected = null; renderIntro(); drawArcs(threadIds()); setRoute("world"); } });
-    $("#legend").innerHTML = `<div class="row"><span class="swatch"></span> brighter = more ties to Utah</div><div class="row">${touch ? "Pinch" : "Scroll or pinch"} to zoom; use the country list for small countries</div>`;
+    svg.on("click", () => { hidePop(); if (state.selected) clearSelection(); });
+    $("#legend").innerHTML = `<div class="row"><span class="swatch"></span> Darker = more ties to Utah</div>`;
     drawArcs(threadIds());
   }
 
   function tieCount(id) { return (countries[id]?.ties.length || 0) + (storiesByCountry.get(id)?.length || 0); }
-  const threadIds = () => state.thread ? THREADS[state.thread].ids : [];
+  const threadIds = () => state.thread ? threads[state.thread].ids.filter(id => countries[id]) : [];
 
   function arcPath(a, b) {
     const [x0, y0] = proj(a), [x1, y1] = proj(b);
@@ -341,8 +342,8 @@
     }
     const c = countries[id];
     const list = activeStories(storiesByCountry.get(id) || []);
-    tooltip.innerHTML = `<h4>${c.flag} ${esc(c.name)}</h4><div class="place">${list.length} ${list.length === 1 ? "article" : "articles"} · ${c.ties.length} ${c.ties.length === 1 ? "tie" : "ties"}</div>
-      <ul>${c.ties.slice(0, 4).map(t => `<li><i style="background:var(--honey)"></i>${esc(t)}</li>`).join("")}</ul><div class="cta">Click for the articles</div>`;
+    tooltip.innerHTML = `<h4>${c.flag} ${esc(c.name)}</h4><div class="place">${list.length} ${list.length === 1 ? "story" : "stories"}</div>
+      <ul>${c.ties.slice(0, 3).map(t => `<li><i style="background:var(--honey)"></i>${esc(t)}</li>`).join("")}</ul>`;
     showTip(e);
     drawArcs([...new Set([...threadIds(), id])], id);
   }
@@ -363,12 +364,34 @@
     tooltip.style.left = Math.max(8, x) + "px"; tooltip.style.top = Math.max(8, y) + "px";
   }
 
-  // ---------- Filters ----------
+  // ---------- Filters (map only; the story lists below are never filtered) ----------
   function applyFilters() {
-    if (state.mode === "utah") gZoom?.selectAll(".site").classed("dim", d => !activeStories(storiesBySite.get(d.id) || []).length);
-    else gZoom?.selectAll(".country.tied").classed("dim", d => !activeStories(storiesByCountry.get(d.id) || []).length);
-    document.querySelectorAll(".card").forEach(c => c.classList.toggle("hidden", !state.pillars.has(c.dataset.p)));
+    if (!gZoom) return;
+    if (state.mode === "utah") {
+      gZoom.selectAll(".site").classed("off", d => !activeStories(storiesBySite.get(d.id) || []).length);
+      colorSites();
+      updateLabels();
+      if (state.selected?.type === "site" && !activeStories(storiesBySite.get(state.selected.id) || []).length) clearSelection();
+      else if (state.selected?.type === "site") drawRays(siteById[state.selected.id]);
+    } else {
+      gZoom.selectAll(".country.tied").classed("dim", d => !activeStories(storiesByCountry.get(d.id) || []).length);
+      gZoom.selectAll(".island").classed("off", d => !activeStories(storiesByCountry.get(d.id) || []).length);
+    }
     if (state.selected) renderSelection();
+  }
+
+  // Map banner: what's filtered, with one tap to undo
+  function syncBanner() {
+    const b = $("#banner");
+    const parts = [];
+    if (state.pillar) parts.push(`<span><i style="background:${pillarColor(state.pillar)}"></i>Showing <b>${pillars[state.pillar].short}</b> only</span><button data-clear="pillar" aria-label="Show all topics">× Show all</button>`);
+    if (state.thread && state.mode === "world") parts.push(`<span>Network: <b>${esc(threads[state.thread].name)}</b></span><button data-clear="thread" aria-label="Back to all ties">← All ties</button>`);
+    b.hidden = !parts.length;
+    b.innerHTML = parts.map(p => `<div>${p}</div>`).join("");
+    b.querySelectorAll("[data-clear]").forEach(x => x.addEventListener("click", e => {
+      e.stopPropagation();
+      if (x.dataset.clear === "pillar") setPillar(""); else setThread("");
+    }));
   }
 
   // ---------- Panel ----------
@@ -380,140 +403,129 @@
     root.querySelectorAll("[data-country]").forEach(b => b.addEventListener("click", () => goCountry(b.dataset.country)));
     root.querySelectorAll("[data-site]").forEach(b => b.addEventListener("click", () => goSite(b.dataset.site)));
     root.querySelectorAll("[data-thread]").forEach(b => b.addEventListener("click", () => { setMode("world"); setThread(b.dataset.thread); }));
+    root.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); clearSelection(); }));
+    root.querySelectorAll("[data-back-thread]").forEach(b => b.addEventListener("click", () => setThread("")));
   }
+  function setPanel(html, sheet) {
+    panel.innerHTML = html;
+    panel.classList.toggle("sheet", !!sheet);
+    document.body.classList.toggle("sheet-open", !!sheet && narrow());
+    panel.scrollTop = 0;
+    wire(panel);
+  }
+  const closeBtn = `<button class="panel-close" data-close aria-label="Close">×</button>`;
 
   function renderIntro() {
-    const picks = ["state-by-state", "hill-afb", "icelanders", "halvorsen"].map(id => storyById[id]);
-    panel.innerHTML = state.mode === "utah" ? `
-      <div class="intro"><div class="eyebrow">Utah in the World</div>
-      <h3>Every place here has a foreign policy.</h3>
-      <ol class="how"><li>${point} a hexagon to see its articles. Dotted rays point toward the countries it reaches; ${pointLower} a flag to open that country.</li>
-      <li>Crowded spot? Use <b>Zoom to the Wasatch Front</b>, pinch to zoom, or pick from <b>Jump to a place</b>.</li>
-      <li>Switch to <b>The World</b> to start from a country instead.</li></ol>
-      <h5>Start here</h5>${picks.map(storyButton).join("")}</div>` : `
-      <div class="intro"><div class="eyebrow">The World</div>
+    const picks = ["clark", "icelanders", "japantown", "jerusalem-center", "eubank"].map(id => storyById[id]).filter(Boolean);
+    setPanel(state.mode === "utah" ? `
+      <div class="eyebrow">Start here</div>
+      <h3>Pick a hexagon, or one of these.</h3>
+      ${picks.map(storyButton).join("")}` : `
+      <div class="eyebrow">The World</div>
       <h3>Utah's ties, country by country.</h3>
-      <ol class="how"><li>Brighter countries have more ties to Utah.</li><li>${point} a country to draw the line home and see the full picture.</li><li>Pick a thread to see a whole network at once.</li></ol>
-      <h5>Threads</h5>${Object.entries(THREADS).map(([k, t]) => `<button class="pill" data-thread="${k}" title="${esc(t.text)}">${t.name}</button>`).join("")}</div>`;
-    wire(panel);
+      <p>Pick a country to draw the line home, or pick a network to see a whole web of ties at once.</p>
+      <div class="pill-list">${Object.entries(threads).map(([k, t]) => `<button class="pill" data-thread="${k}">${esc(t.name)}</button>`).join("")}</div>`);
   }
 
   function renderSelection() {
     const sel = state.selected;
     if (sel.type === "site") {
       const s = siteById[sel.id];
-      const list = activeStories(storiesBySite.get(s.id) || []);
-      const reach = siteCountries(s.id);
-      panel.innerHTML = `<div class="eyebrow">${esc(s.place)}</div><h3>${esc(s.name)}</h3>
-        <h5>${list.length} ${list.length === 1 ? "article" : "articles"}</h5>${list.map(storyButton).join("") || "<p>No articles in the selected categories.</p>"}
-        ${reach.length ? `<h5>Reaches</h5>${reach.map(id => `<button class="pill" data-country="${id}">${countries[id].flag} ${esc(countries[id].name)}</button>`).join("")}` : ""}`;
+      const all = storiesBySite.get(s.id) || [];
+      const list = activeStories(all);
+      const reach = [...new Set(list.flatMap(x => x.countries))].filter(id => countries[id]);
+      const hidden = all.length - list.length;
+      setPanel(`${closeBtn}<div class="eyebrow">${esc(s.place)}</div><h3>${esc(s.name)}</h3>
+        ${list.map(storyButton).join("")}
+        ${hidden ? `<p class="muted small">${hidden} more ${hidden === 1 ? "story" : "stories"} here in other topics. <button class="linkish" data-show-all>Show all topics</button></p>` : ""}
+        ${reach.length ? `<h5>Reaches</h5><div class="pill-list">${reach.map(id => `<button class="pill" data-country="${id}">${countries[id].flag} ${esc(countries[id].name)}</button>`).join("")}</div>` : ""}`, true);
+      panel.querySelector("[data-show-all]")?.addEventListener("click", () => setPillar(""));
     } else {
       const c = countries[sel.id];
       const list = activeStories(storiesByCountry.get(sel.id) || []);
       const linkedSites = [...new Set(list.map(s => s.site))];
-      panel.innerHTML = `<div class="flag-big">${c.flag}</div><h3>${esc(c.name)}</h3><p>${esc(c.summary)}</p>
-        <h5>Ties to Utah</h5><ul class="ties">${c.ties.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
-        ${list.length ? `<h5>Articles</h5>${list.map(storyButton).join("")}` : ""}
-        ${linkedSites.length ? `<h5>Where it happens in Utah</h5>${linkedSites.map(id => `<button class="pill" data-site="${id}">⬢ ${esc(siteById[id].name)}</button>`).join("")}` : ""}
-        ${c.sources && c.sources.length ? `<h5>Sources</h5><ol class="src">${c.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ol>` : ""}
-        <p><button class="linkish" data-feedback="error" data-ctx="Country: ${esc(c.name)}">Report an error about ${esc(c.name)}</button></p>`;
-      panel.querySelector("[data-feedback]").addEventListener("click", e => openFeedback(e.target.dataset.feedback, e.target.dataset.ctx));
+      setPanel(`${closeBtn}<div class="flag-big">${c.flag}</div><h3>${esc(c.name)}</h3><p>${esc(c.summary)}</p>
+        ${list.length ? `<h5>Stories</h5>${list.map(storyButton).join("")}` : ""}
+        <details class="ties-more"><summary>Every tie to Utah (${c.ties.length})</summary><ul class="ties">${c.ties.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+        ${c.sources && c.sources.length ? `<ol class="src">${c.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join("")}</ol>` : ""}</details>
+        ${linkedSites.length ? `<h5>Where it happens in Utah</h5><div class="pill-list">${linkedSites.map(id => `<button class="pill" data-site="${id}">⬢ ${esc(siteById[id].name)}</button>`).join("")}</div>` : ""}`, true);
     }
-    wire(panel);
   }
 
-  function select(type, id, ev) {
+  function renderThreadPanel() {
+    const th = threads[state.thread];
+    setPanel(`<button class="back" data-back-thread>← All ties</button>
+      <div class="eyebrow">Network</div><h3>${esc(th.name)}</h3><p>${esc(th.text)}</p>
+      <h5>Countries</h5><div class="pill-list">${threadIds().map(id => `<button class="pill" data-country="${id}">${countries[id].flag} ${esc(countries[id].name)}</button>`).join("")}</div>
+      <h5>Where it starts in Utah</h5><button class="pill" data-site="${th.site}">⬢ ${esc(siteById[th.site].name)}</button>`, false);
+  }
+
+  function select(type, id) {
+    hidePop(); hideTip();
     state.selected = { type, id };
     renderSelection();
-    showPop(type, id, ev);
     if (type === "site") { markActive(); drawRays(siteById[id]); }
     else drawArcs([...new Set([...threadIds(), id])], id);
     setRoute(type === "site" ? `site/${id}` : `country/${countries[id].slug}`);
-    $("#jump-site").value = type === "site" ? id : "";
-    $("#jump-country").value = type === "country" ? id : "";
+  }
+  function clearSelection() {
+    state.selected = null;
+    if (state.mode === "utah") { drawRays(null); markActive(); }
+    else drawArcs(threadIds());
+    if (state.thread && state.mode === "world") renderThreadPanel(); else renderIntro();
+    setRoute(state.mode === "world" ? "world" : "");
   }
   function markActive() { gZoom?.selectAll(".site").classed("active", d => state.selected?.type === "site" && state.selected.id === d.id); }
 
   function goSite(id) {
+    if (state.pillar && !activeStories(storiesBySite.get(id) || []).length) setPillar("");
     setMode("utah");
-    select("site", id, "defer");
+    select("site", id);
     const s = siteById[id];
-    const d = narrow() ? 0.12 : 0.4;
+    const d = narrow() ? 0.12 : 0.35;
     zoomTo([[s.lon - d, s.lat + d * 0.75], [s.lon + d, s.lat - d * 0.75]]);
+    scrollToMap();
   }
-  function goCountry(id) { setMode("world"); select("country", id); }
+  function goCountry(id) { setMode("world"); select("country", id); scrollToMap(); }
+  function scrollToMap() {
+    const top = $(".map-wrap").getBoundingClientRect().top;
+    if (top < -100 || top > innerHeight * 0.5) $("#map-section").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   // ---------- Modes & threads ----------
-  function setMode(m, fromTab) {
+  function setMode(m) {
     if (state.mode === m) return;
     state.mode = m; state.selected = null; state.hover = null; hideTip(); hidePop();
     document.body.classList.toggle("mode-utah", m === "utah");
     document.body.classList.toggle("mode-world", m === "world");
     document.querySelectorAll(".modes button").forEach(b => b.setAttribute("aria-selected", b.dataset.mode === m));
     render();
+    syncBanner();
     setRoute(m === "world" ? "world" : "");
-    // Bring the map into view so the change is visible
-    const top = $(".controls").getBoundingClientRect().top;
-    if (fromTab && (top < 0 || top > innerHeight * 0.6)) $(".controls").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function setThread(t) {
-    state.thread = t; $("#thread").value = t;
-    $("#thread-desc").textContent = t ? THREADS[t].text : "Pick a thread to draw a whole network of countries at once.";
-    if (t) {
-      const th = THREADS[t];
-      panel.innerHTML = `<div class="eyebrow">Thread</div><h3>${th.name}</h3><p>${th.text}</p>
-        <h5>Countries</h5>${th.ids.filter(id => countries[id]).map(id => `<button class="pill" data-country="${id}">${countries[id].flag} ${esc(countries[id].name)}</button>`).join("")}
-        <h5>Where it starts in Utah</h5><button class="pill" data-site="${th.site}">⬢ ${esc(siteById[th.site].name)}</button>`;
-      wire(panel);
-      state.selected = null;
-    } else renderIntro();
+    state.thread = t;
+    document.querySelectorAll("#thread-chips .chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.thread === t));
+    state.selected = null;
+    if (t) renderThreadPanel(); else renderIntro();
     drawArcs(threadIds());
-  }
-  function resetView() {
-    hidePop(); state.selected = null; state.hover = null; hideTip();
-    if (state.mode === "utah") { drawRays(null); markActive(); setZoomState("all"); }
-    else { state.thread = ""; $("#thread").value = ""; setThread(""); }
-    svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
-    renderIntro(); setRoute(state.mode === "world" ? "world" : "");
-    $("#jump-site").value = ""; $("#jump-country").value = "";
+    syncBanner();
   }
 
-  // ---------- Popover: direct links on click ----------
+  // ---------- Popover (only for choosing among crowded places) ----------
   const pop = $("#pop");
   function hidePop() { pop.hidden = true; }
-  function popPoint(type, id) {
-    const ll = type === "site" ? [siteById[id].lon, siteById[id].lat] : countryCentroid[id];
-    return ll ? zoomT.apply(proj(ll)) : [40, 40];
-  }
-  function placePop(ev, type, id) {
+  function placePop(ev) {
     pop.hidden = false;
     const wrap = $(".map-wrap").getBoundingClientRect();
-    let x, y;
+    let x = wrap.width / 2, y = wrap.height / 2;
     if (ev && ev.clientX) { x = ev.clientX - wrap.left; y = ev.clientY - wrap.top; }
-    else [x, y] = type ? popPoint(type, id) : [wrap.width / 2, wrap.height / 2];
     const pw = pop.offsetWidth, ph = pop.offsetHeight;
     let left = x + 18, top = y - 20;
     if (left + pw > wrap.width - 12) left = x - pw - 18;
     if (left < 12) left = Math.max(12, (wrap.width - pw) / 2);
     top = Math.min(Math.max(12, top), wrap.height - ph - 12);
     pop.style.left = left + "px"; pop.style.top = top + "px";
-  }
-  function showPop(type, id, ev) {
-    if (ev === "defer") { setTimeout(() => showPop(type, id), 800); return; }
-    const all = type === "site" ? (storiesBySite.get(id) || []) : (storiesByCountry.get(id) || []);
-    const list = activeStories(all);
-    const head = type === "site"
-      ? `<h4>${esc(siteById[id].name)}</h4><div class="place">${esc(siteById[id].place)}</div>`
-      : `<h4>${countries[id].flag} ${esc(countries[id].name)}</h4><p class="sum">${esc(countries[id].summary)}</p>`;
-    pop.innerHTML = `<button class="x" aria-label="Close">×</button>${head}
-      ${list.map(s => `<button class="read" data-story="${s.id}"><i style="background:${pillarColor(s.pillar)}"></i><span>${esc(s.title)}</span><b>Read →</b></button>`).join("") || `<p class="sum">No articles in the selected categories.</p>`}
-      ${type === "country" ? `<button class="more" data-more>See every tie to Utah</button>` : ""}`;
-    hideTip();
-    placePop(ev, type, id);
-    pop.querySelector(".x").onclick = hidePop;
-    pop.querySelectorAll("[data-story]").forEach(b => b.onclick = () => openStory(b.dataset.story));
-    const more = pop.querySelector("[data-more]");
-    if (more) more.onclick = () => { hidePop(); panel.scrollIntoView({ behavior: "smooth", block: "start" }); };
   }
 
   // ---------- Theme ----------
@@ -522,6 +534,7 @@
     const t = document.documentElement.dataset.theme;
     themeBtn.setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
     themeBtn.title = themeBtn.getAttribute("aria-label");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#12141a" : "#f6f1e7");
   }
   themeBtn.addEventListener("click", () => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -534,12 +547,12 @@
   });
   syncThemeBtn();
 
-  // ---------- Drawer ----------
+  // ---------- Story drawer ----------
   const drawer = $("#drawer"), scrim = $("#scrim");
   let lastFocus = null, routeBeforeStory = "";
   function openStory(id) {
     const s = storyById[id]; if (!s) return;
-    hidePop(); closeSearch();
+    hidePop(); closeSearch(); window.closeMenu?.();
     if (!drawer.classList.contains("open")) { lastFocus = document.activeElement; routeBeforeStory = currentRoute(); }
     const p = pillars[s.pillar];
     const siblings = stories.filter(x => x.pillar === s.pillar);
@@ -547,11 +560,10 @@
     const prev = siblings[i - 1], next = siblings[i + 1];
     const site = siteById[s.site];
     drawer.style.setProperty("--c", p.color);
-    drawer.innerHTML = `<button class="close" aria-label="Close article">×</button>
-      <div class="eyebrow">${p.name}</div><h2 id="drawer-title">${esc(s.title)}</h2>
+    drawer.innerHTML = `<div class="drawer-bar"><span class="eyebrow">${p.name}</span><button class="close" aria-label="Close story">×</button></div>
+      <h2 id="drawer-title">${esc(s.title)}</h2>
       ${s.role ? `<p class="role">${esc(s.role)}${s.years ? ` · ${esc(s.years)}` : ""}</p>` : ""}
       <p class="dek">${esc(s.dek)}</p>
-      <div class="readmeta">${Math.max(1, Math.round(s.body.join(" ").split(/\s+/).length / 200))} min read · ${s.sources.length} sources · reviewed ${BD.reviewed}</div>
       <div class="meta">
         <button class="pill" data-site="${s.site}">⬢ ${esc(site.name)}, ${esc(site.place)}</button>
         ${s.countries.filter(c => countries[c]).map(c => `<button class="pill" data-country="${c}">${countries[c].flag} ${esc(countries[c].name)}</button>`).join("")}</div>
@@ -565,11 +577,11 @@
       <div class="nav">${prev ? `<button data-story="${prev.id}">← Previous<strong>${esc(prev.title)}</strong></button>` : "<span></span>"}
         ${next ? `<button data-story="${next.id}">Next →<strong>${esc(next.title)}</strong></button>` : ""}</div>`;
     drawer.setAttribute("aria-labelledby", "drawer-title");
-    drawer.querySelector(".close").addEventListener("click", closeStory);
+    drawer.querySelector(".close").addEventListener("click", () => closeStory());
     drawer.querySelectorAll("[data-story]").forEach(b => b.addEventListener("click", () => openStory(b.dataset.story)));
     drawer.querySelectorAll("[data-site]").forEach(b => b.addEventListener("click", () => { closeStory(true); goSite(b.dataset.site); }));
     drawer.querySelectorAll("[data-country]").forEach(b => b.addEventListener("click", () => { closeStory(true); goCountry(b.dataset.country); }));
-    drawer.querySelectorAll("[data-feedback]").forEach(b => b.addEventListener("click", () => openFeedback(b.dataset.feedback, `Article: ${s.title}`)));
+    drawer.querySelectorAll("[data-feedback]").forEach(b => b.addEventListener("click", () => openFeedback(b.dataset.feedback, `Story: ${s.title}`)));
     drawer.querySelector("[data-share]").addEventListener("click", async e => {
       const url = location.origin + "/story/" + s.id;
       try { if (navigator.share) await navigator.share({ title: s.title, text: s.dek, url }); else { await navigator.clipboard.writeText(url); e.target.textContent = "Link copied"; } }
@@ -588,21 +600,14 @@
   }
   scrim.addEventListener("click", () => closeStory());
 
-  // ---------- Timeline, people & index ----------
-  function renderTimeline() {
-    const now = new Date().getFullYear();
-    $("#timeline").innerHTML = timeline.map(t => `<button class="moment${t.year > now ? " future" : ""}" style="--c:${pillarColor(storyById[t.story].pillar)}" data-story="${t.story}"><b>${t.year}</b><span>${esc(t.label)}</span></button>`).join("");
-    document.querySelectorAll(".moment").forEach(b => {
-      b.addEventListener("click", () => openStory(b.dataset.story));
-      if (!touch) {
-        b.addEventListener("mouseenter", () => { if (state.mode === "utah") hoverSiteFromOutside(siteById[storyById[b.dataset.story].site]); });
-        b.addEventListener("mouseleave", () => { if (state.mode === "utah") hoverSiteFromOutside(null); });
-      }
-    });
-  }
-  function hoverSiteFromOutside(s) {
-    gZoom.selectAll(".site").classed("active", d => (s && d.id === s.id) || (state.selected?.type === "site" && state.selected.id === d.id));
-    drawRays(s || (state.selected?.type === "site" ? siteById[state.selected.id] : null));
+  // ---------- Lists below the map ----------
+  function renderTopics() {
+    $("#topics").innerHTML = Object.entries(pillars).filter(([k]) => k !== "people").map(([k, p]) => {
+      const list = stories.filter(s => s.pillar === k);
+      return `<details class="topic" style="--c:${p.color}" id="topic-${k}"><summary><span class="t-swatch"></span><span class="t-name">${p.name}<small>${p.desc}</small></span><span class="t-count">${list.length}</span></summary>
+        <div class="index-grid">${list.map(s => `<button class="card" data-story="${s.id}"><div class="eyebrow">${esc(siteById[s.site].place)}</div><h4>${esc(s.title)}</h4><p>${esc(s.dek)}</p></button>`).join("")}</div></details>`;
+    }).join("");
+    wire($("#topics"));
   }
   function renderPeople() {
     $("#people").innerHTML = stories.filter(isPerson).map(s => {
@@ -613,47 +618,44 @@
     }).join("");
     wire($("#people"));
   }
-  function renderIndex() {
-    const groups = Object.entries(pillars).filter(([k]) => k !== "people");
-    $("#index").innerHTML = groups.map(([k, p]) => `<div class="index-group"><h3 class="group-title" style="--c:${p.color}">${p.name}</h3><p class="group-desc">${p.desc}</p>
-      <div class="index-grid">${stories.filter(s => s.pillar === k).map(s => `<button class="card" data-p="${s.pillar}" style="--c:${p.color}" data-story="${s.id}">
-      <div class="eyebrow">${esc(siteById[s.site].place)}</div><h4>${esc(s.title)}</h4><p>${esc(s.dek)}</p></button>`).join("")}</div></div>`).join("");
-    document.querySelectorAll(".card").forEach(b => b.addEventListener("click", () => openStory(b.dataset.story)));
+  function renderTimeline() {
+    const now = new Date().getFullYear();
+    $("#timeline").innerHTML = timeline.map(t => `<button class="moment${t.year > now ? " future" : ""}" style="--c:${pillarColor(storyById[t.story].pillar)}" data-story="${t.story}"><b>${t.year}</b><span>${esc(t.label)}</span></button>`).join("");
+    wire($("#timeline"));
   }
   function renderInvolved() {
-    $("#involved").innerHTML = getInvolved.map(g => `<div class="involve"><h3>${esc(g.title)}</h3><p>${esc(g.text)}</p><a href="${g.url}" target="_blank" rel="noopener">${esc(g.org)} →</a></div>`).join("");
+    $("#involved").innerHTML = getInvolved.map(g => `<a class="involve${g.internal ? " featured" : ""}" href="${g.url}"${g.internal ? "" : ` target="_blank" rel="noopener"`}><h3>${esc(g.title)}</h3><p>${esc(g.text)}</p><span class="go">${esc(g.org)} →</span></a>`).join("");
   }
 
   // ---------- Search ----------
   const searchEl = $("#search"), input = $("#search-input"), results = $("#search-results");
   let items = [], cursor = 0;
   const index = [
-    ...stories.map(s => ({ kind: isPerson(s) ? "Person" : "Article", label: s.title, sub: isPerson(s) ? (s.role || "People") : pillars[s.pillar].short, title: s.title, mid: `${s.dek} ${s.role || ""}`, body: s.body.join(" "), go: () => openStory(s.id) })),
-    ...sites.filter(s => storiesBySite.has(s.id)).map(s => ({ kind: "Place", label: s.name, sub: s.place, title: `${s.name} ${s.label || ""}`, mid: s.place, body: "", go: () => goSite(s.id) })),
+    ...stories.map(s => ({ kind: isPerson(s) ? "Person" : "Story", label: s.title, sub: isPerson(s) ? (s.role || "People") : pillars[s.pillar].short, title: s.title, mid: `${s.dek} ${s.role || ""}`, body: s.body.join(" "), go: () => openStory(s.id) })),
+    ...sites.filter(s => storiesBySite.has(s.id)).map(s => ({ kind: "Place", label: s.name, sub: s.place, title: `${s.name} ${s.label || ""} ${s.place}`, mid: s.place, body: "", go: () => goSite(s.id) })),
     ...Object.values(countries).map(c => ({ kind: "Country", label: `${c.flag} ${c.name}`, sub: `${c.ties.length} ${c.ties.length === 1 ? "tie" : "ties"}`, title: c.name, mid: c.summary, body: c.ties.join(" "), go: () => goCountry(c.id) }))
   ];
-  const kindRank = { Person: 0, Country: 1, Place: 2, Article: 3 };
+  const kindRank = { Person: 0, Country: 1, Place: 2, Story: 3 };
   function score(it, q) {
     const t = it.title.toLowerCase();
     if (t === q) return 100;
-    const words = t.split(/[^a-z0-9]+/);
     if (t.startsWith(q)) return 90;
-    if (words.some(w => w.startsWith(q))) return 80;
+    if (t.split(/[^a-z0-9]+/).some(w => w.startsWith(q))) return 80;
     if (t.includes(q)) return 70;
     if (it.mid.toLowerCase().includes(q)) return 40;
     if (it.body.toLowerCase().includes(q)) return 10;
     return 0;
   }
-  function openSearch() { searchEl.hidden = false; input.value = ""; runSearch(); input.focus(); }
+  function openSearch() { window.closeMenu?.(); searchEl.hidden = false; input.value = ""; runSearch(); input.focus(); }
   function closeSearch() { searchEl.hidden = true; }
   function runSearch() {
     const q = input.value.trim().toLowerCase();
     items = q ? index.map(it => ({ it, s: score(it, q) })).filter(x => x.s > 0)
       .sort((a, b) => b.s - a.s || kindRank[a.it.kind] - kindRank[b.it.kind] || a.it.label.localeCompare(b.it.label)).slice(0, 14).map(x => x.it)
-      : index.filter(i => i.kind === "Person").slice(0, 4).concat(index.filter(i => i.kind === "Article").slice(0, 4));
+      : index.filter(i => i.kind === "Person").slice(0, 4).concat(index.filter(i => i.kind === "Story").slice(0, 4));
     cursor = 0;
     results.innerHTML = items.map((it, i) => `<li role="option" id="opt-${i}" aria-selected="${i === cursor}" data-i="${i}">${esc(it.label)}<small>${it.kind} · ${esc(it.sub)}</small></li>`).join("")
-      || `<li class="empty">No matches for “${esc(input.value)}”. Try a country, a town, or a person's last name — or <button class="linkish" id="suggest-from-search">suggest a tie we're missing</button>.</li>`;
+      || `<li class="empty">No matches for “${esc(input.value)}”. Try a country, a town, or a last name, or <button class="linkish" id="suggest-from-search">suggest a tie we're missing</button>.</li>`;
     input.setAttribute("aria-activedescendant", items.length ? "opt-0" : "");
     results.querySelectorAll("li[data-i]").forEach(li => li.addEventListener("click", () => { closeSearch(); items[+li.dataset.i].go(); }));
     $("#suggest-from-search")?.addEventListener("click", () => { closeSearch(); openFeedback("suggestion", `Searched for: ${input.value}`); });
@@ -676,16 +678,18 @@
       if (!feedbackEl.hidden) closeFeedback();
       else if (!searchEl.hidden) closeSearch();
       else if (drawer.classList.contains("open")) closeStory();
-      else hidePop();
+      else if (!pop.hidden) hidePop();
+      else if (state.selected) clearSelection();
     }
   });
 
   // ---------- Feedback ----------
   const feedbackEl = $("#feedback"), fbForm = $("#feedback-form"), fbStatus = $("#fb-status");
   function openFeedback(kind, ctx) {
+    window.closeMenu?.();
     fbForm.reset(); fbStatus.textContent = ""; fbForm.querySelector("button[type=submit]").disabled = false;
     fbForm.kind.value = kind || "suggestion";
-    fbForm.context.value = ctx || (drawer.classList.contains("open") ? `Article: ${$("#drawer-title")?.textContent}` : "");
+    fbForm.context.value = ctx || (drawer.classList.contains("open") ? `Story: ${$("#drawer-title")?.textContent}` : "");
     syncFbKind();
     feedbackEl.hidden = false; fbForm.message.focus();
   }
@@ -693,7 +697,7 @@
   function syncFbKind() {
     const err = fbForm.kind.value === "error";
     $("#fb-title").textContent = err ? "Report an error" : "Suggest a tie";
-    fbForm.message.placeholder = err ? "What's wrong, and what's the correct information? A link to a source helps." : "Which Utah place, person, or organization is connected to which country, and how? A link to a source helps.";
+    fbForm.message.placeholder = err ? "What's wrong, and what's the correct information? A link to a source helps." : "Which Utah place, person, or group is connected to which country, and how? A link to a source helps.";
   }
   fbForm.querySelectorAll("input[name=kind]").forEach(r => r.addEventListener("change", syncFbKind));
   $("#fb-cancel").addEventListener("click", closeFeedback);
@@ -730,13 +734,12 @@
     document.title = titleFor(route);
     if (currentRoute() === route) return;
     silent = true;
-    history.replaceState(null, "", "/" + route);
+    history.replaceState(null, "", "/" + route + (route ? "" : location.hash));
     silent = false;
   }
   function route() {
-    // Old links used hashes (#story/x, #country/504). Convert them.
     let r = currentRoute();
-    if (location.hash.length > 1) { r = location.hash.slice(1); history.replaceState(null, "", "/" + r); }
+    if (/^#(story|country|site|world)/.test(location.hash)) { r = location.hash.slice(1); history.replaceState(null, "", "/" + r); }
     let [type, id] = r.split("/");
     if (type === "country" && countries[id]) id = countries[id].slug;
     if (type === "story" && storyById[id]) { openStory(id); document.title = titleFor(r); return; }
@@ -744,38 +747,34 @@
     if (type === "site" && siteById[id]) goSite(id);
     else if (type === "country" && countryBySlug[id]) goCountry(countryBySlug[id]);
     else if (type === "world") setMode("world");
+    if (location.hash === "#suggest") { history.replaceState(null, "", "/"); openFeedback("suggestion", "Food map"); }
     document.title = titleFor(currentRoute());
   }
   window.addEventListener("popstate", () => { if (!silent) route(); });
-  window.addEventListener("hashchange", () => { if (!silent) route(); });
 
   // ---------- Wiring ----------
-  document.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode, true)));
-  $("#thread").addEventListener("change", e => setThread(e.target.value));
-  $("#jump-site").addEventListener("change", e => e.target.value && goSite(e.target.value));
-  $("#jump-country").addEventListener("change", e => e.target.value && goCountry(e.target.value));
-  $("#zoom-wasatch").addEventListener("click", () => { hidePop(); zoomTo(narrow() ? [[-112.0, 40.85], [-111.75, 40.65]] : [[-112.15, 41.25], [-111.55, 40.15]]); setZoomState("wasatch"); });
-  $("#zoom-reset").addEventListener("click", () => { svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity); setZoomState("all"); });
-  document.querySelectorAll(".reset-view").forEach(b => b.addEventListener("click", resetView));
-  $("#surprise").addEventListener("click", () => {
-    const pool = activeStories(stories);
-    const s = pool[Math.floor(Math.random() * pool.length)];
-    if (state.mode === "utah") select("site", s.site);
-    openStory(s.id);
+  document.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  document.querySelector('[data-zoom="slv"]').addEventListener("click", () => {
+    hidePop(); zoomTo([[-112.12, 40.84], [-111.74, 40.48]]); setZoomState("slv");
+  });
+  document.querySelector('[data-zoom="all"]').addEventListener("click", () => {
+    hidePop(); svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity); setZoomState("all");
   });
   let rT, lastW = innerWidth;
   window.addEventListener("resize", () => { if (touch && innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rT); rT = setTimeout(render, 150); });
 
   // ---------- Load ----------
+  renderStats(); renderChips(); renderMenu(); renderTopics(); renderPeople(); renderInvolved(); renderTimeline();
   Promise.all([d3.json("/data/utah.json"), d3.json("/data/world-50m.json")]).then(([u, w]) => {
     utahGeo = u;
     worldFeatures = topojson.feature(w, w.objects.countries).features;
     worldFeatures.forEach(f => { if (countries[f.id]) countryCentroid[f.id] = d3.geoCentroid(f); });
+    Object.values(countries).forEach(c => { if (c.point) countryCentroid[c.id] = c.point; });
     countryCentroid["250"] = [2.5, 46.6];   // France without overseas territories
     countryCentroid["643"] = [60, 58];      // Russia, European-weighted
     countryCentroid["578"] = [9, 61];       // Norway without Svalbard
+    countryCentroid["840"] = [-98, 39];
     document.body.classList.add("mode-utah");
-    renderStats(); renderChips(); renderJumpLists(); setThread(""); renderTimeline(); renderPeople(); renderIndex(); renderInvolved();
     render();
     setZoomState("all");
     route();
