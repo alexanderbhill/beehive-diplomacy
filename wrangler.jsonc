@@ -1,15 +1,16 @@
 {
-  // Cloudflare Worker with static assets. Files in ./public are served as-is;
-  // src/worker.js handles page routes (for link previews), noindex headers, and the feedback form.
+  // Cloudflare Worker with static assets. The live site is in ./atlas/public.
+  // entry-atlas.mjs serves its pages and passes the feedback form to src/worker.js.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "beehive-diplomacy",
-  "main": "src/worker.js",
+  "main": "entry-atlas.mjs",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./public",
+    "directory": "./atlas/public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/index.html", "/story/*", "/country/*", "/site/*", "/world", "/api/*"]
+    "html_handling": "none",
+    "run_worker_first": true
   },
   // Suggestions and error reports. View them in the Cloudflare dashboard:
   // Storage & Databases → KV → beehive-diplomacy-feedback.

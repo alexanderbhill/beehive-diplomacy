@@ -1,0 +1,4 @@
+# This site asks search engines not to index it (see the X-Robots-Tag header and robots meta tag).
+# Crawling stays allowed so that link-preview services can read page titles and images.
+User-agent: *
+Allow: /

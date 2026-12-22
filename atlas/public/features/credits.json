@@ -1,0 +1,50 @@
+{
+  "halvorsen": {
+    "file": "halvorsen.webp",
+    "alt": "A boy climbs above the Tempelhof sign as Berliners watch an airlift plane approach in 1948.",
+    "credit": "U.S. Air Force, 1948",
+    "source": "https://commons.wikimedia.org/wiki/File:Germans-airlift-1948.jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "morocco": {
+    "file": "morocco.webp",
+    "alt": "A Utah National Guard soldier blows bubbles for a boy at a clinic in Sidi Mussa, Morocco, in 2012.",
+    "credit": "Sgt. 1st Class Nichole Bonham, U.S. Army, 2012",
+    "source": "https://commons.wikimedia.org/wiki/File:A_U.S._Soldier_with_the_Utah_State_Medical_Command,_Utah_Army_National_Guard_blows_bubbles_for_a_Moroccan_child_as_another_Soldier_provided_medical_aid_for_a_Moroccan_villager_at_a_humanitarian_civil_assistance_120418-A-QD330-166.jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "sister-cities": {
+    "file": "sister-cities.webp",
+    "alt": "A red bridge crosses the moat at Matsumoto Castle in Salt Lake City’s first sister city in Japan.",
+    "credit": "Zairon, 2019 (resized for the web)",
+    "source": "https://commons.wikimedia.org/wiki/File:Matsumoto_Matsumoto-jo_%26_Br%C3%BCcke_5.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "golden-spike": {
+    "file": "golden-spike.webp",
+    "alt": "Two locomotives meet nose to nose amid a crowd at Promontory Summit, Utah, on May 10, 1869.",
+    "credit": "Andrew J. Russell, 1869",
+    "source": "https://commons.wikimedia.org/wiki/File:East_west_shaking_hands_by_russell.jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "brine-shrimp": {
+    "file": "brine-shrimp.webp",
+    "alt": "A winter sunset lights up the wetlands near the Great Salt Lake, seen from above in January 2025.",
+    "credit": "Antony-22, 2025 (resized for the web)",
+    "source": "https://commons.wikimedia.org/wiki/File:Great_Salt_Lake_sunset_2025b.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "topaz": {
+    "file": "topaz.webp",
+    "alt": "A first grader studies a globe at the Topaz incarceration camp near Delta, Utah, in March 1943.",
+    "credit": "Francis Stewart, National Archives, 1943",
+    "source": "https://commons.wikimedia.org/wiki/File:Topaz,_Utah._A_globe_is_used_by_this_pupil_in_the_high_first_grade,_to_assist_in_his_geography_lesson._-_NARA_-_536993.jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  }
+}

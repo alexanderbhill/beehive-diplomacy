@@ -1,0 +1,98 @@
+{
+  "halvorsen": {
+    "file": "halvorsen.webp",
+    "name": "Gail Halvorsen",
+    "credit": "U.S. Air Force, Operation Little Vittles",
+    "source": "https://commons.wikimedia.org/wiki/File:Gail_Halvorsen.jpg",
+    "license": "Public domain (U.S.)"
+  },
+  "clark": {
+    "file": "clark.webp",
+    "name": "J. Reuben Clark Jr.",
+    "credit": "Los Angeles Times Photographic Collection, UCLA Library, 1935",
+    "source": "https://commons.wikimedia.org/wiki/File:J._Reuben_Clark%2C_1935.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "tueller": {
+    "file": "tueller.webp",
+    "name": "Matthew Tueller",
+    "credit": "U.S. Department of State, 2011",
+    "source": "https://commons.wikimedia.org/wiki/File:Matthew_Tueller_US_State_Dept_photo.jpg",
+    "license": "Public domain (U.S.)"
+  },
+  "peterson": {
+    "file": "peterson.webp",
+    "name": "Esther Peterson",
+    "credit": "U.S. National Archives, 1962",
+    "source": "https://commons.wikimedia.org/wiki/File:Esther_Peterson_%281962%29.jpg",
+    "license": "Public domain (U.S.)"
+  },
+  "smoot": {
+    "file": "smoot.webp",
+    "name": "Reed Smoot",
+    "credit": "Bain News Service, Library of Congress",
+    "source": "https://commons.wikimedia.org/wiki/File:Reed_Smoot%2C_bw_photo_portrait%2C_Bain_News_Service.jpg",
+    "license": "Public domain (U.S.)"
+  },
+  "sutherland": {
+    "file": "sutherland.webp",
+    "name": "George Sutherland",
+    "credit": "Harris & Ewing, Library of Congress",
+    "source": "https://commons.wikimedia.org/wiki/File:Justice_George_Sutherland_5.jpg",
+    "license": "Public domain (U.S.)"
+  },
+  "huntsman-sr": {
+    "file": "huntsman-sr.webp",
+    "name": "Jon M. Huntsman Sr.",
+    "credit": "Douglas A. Lockard, Science History Institute, 2004",
+    "source": "https://commons.wikimedia.org/wiki/File:Jon_Huntsman_Sr..jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "huntsman-jr": {
+    "file": "huntsman-jr.webp",
+    "name": "Jon Huntsman Jr.",
+    "credit": "U.S. Department of State, 2018",
+    "source": "https://commons.wikimedia.org/wiki/File:Ambassador_Jon_M._Huntsman_Jr.jpg",
+    "license": "Public domain (U.S.)"
+  },
+  "kennedy": {
+    "file": "kennedy.webp",
+    "name": "David M. Kennedy",
+    "credit": "Bert Verhoeff, Anefo, Nationaal Archief, 1970",
+    "source": "https://commons.wikimedia.org/wiki/File:Minister_van_Financien_David_Kennedy_van_USA_arriveert_op_Schiphol_minister_Ken%2C_Bestanddeelnr_924-0655_%28cropped%29.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "benson": {
+    "file": "benson.webp",
+    "name": "Ezra Taft Benson",
+    "credit": "The Rixida, Ricks College, 1977",
+    "source": "https://commons.wikimedia.org/wiki/File:Ezra_Taft_Benson.jpg",
+    "license": "Public domain (U.S.)"
+  },
+  "monson": {
+    "file": "monson.webp",
+    "name": "Thomas S. Monson",
+    "credit": "Chanceinator, 2009",
+    "source": "https://commons.wikimedia.org/wiki/File:Thomassmonson_%28crop3x4%29.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  "eubank": {
+    "file": "eubank.webp",
+    "name": "Sharon Eubank",
+    "credit": "Ben P L, BYU Women’s Conference, 2018",
+    "source": "https://commons.wikimedia.org/wiki/File:Sister_Sharon_Eubank_%2840285934990%29.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
+  },
+  "cannon": {
+    "file": "cannon.webp",
+    "name": "George Q. Cannon",
+    "credit": "Brady-Handy Photograph Collection, Library of Congress",
+    "source": "https://commons.wikimedia.org/wiki/File:George_Q._Cannon_-_Brady-Handy.jpg",
+    "license": "Public domain (U.S.)"
+  }
+}

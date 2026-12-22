@@ -1,0 +1,67 @@
+# Beehive Diplomacy
+## Utah in the World
+
+This package contains the redesigned site, a Cloudflare Worker adapter, the route and image credits, and an offline verification script. It does not contain credentials, private feedback, the original Worker source, or a database. Opening an HTML file from the desktop will leave out the map data. Use the local preview below.
+
+### Run a local preview
+
+Use Node.js 22 or newer. From the extracted folder, run the following commands.
+
+```sh
+node verify.mjs
+npx wrangler@4 dev --local
+```
+
+Open the local URL Wrangler prints. Stop with Ctrl+C. The sample configuration has no public route. The first Wrangler run may need to download the tool. Neither command deploys the site.
+
+### Integrate with the existing Worker
+
+These instructions are for the maintainer of the existing Cloudflare project. Keep the existing Worker name, custom settings, routes, secrets, databases, and access controls. Use a branch or backup so the existing version can be restored. The adapters assume a standard ES module Worker with a default object export and a fetch handler.
+
+1. Copy this folder into the existing Worker repository as `atlas/`. The site assets live in `atlas/public/`. Check for editorial changes made since December 20, 2026 before adopting this content snapshot.
+2. In the project root create a new entry module such as `entry-atlas.mjs`. Adjust the first import to the real path of the original Worker.
+
+```js
+import existing from './src/index.js';
+import { attachAtlas } from './atlas/atlas.mjs';
+export default attachAtlas(existing);
+```
+
+3. In the existing Wrangler configuration, set the main entry to `entry-atlas.mjs`. Merge the following assets block into the current configuration. The example assumes the file lives in the repository root.
+
+```json
+{
+  "main": "entry-atlas.mjs",
+  "assets": {
+    "directory": "./atlas/public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true
+  }
+}
+```
+
+4. If the Worker already has static assets, keep any private or administrative routes in their existing handler and bring forward the supporting public files it still needs. The adapter serves only its catalogued assets and atlas routes. Put any existing authorization, logging or headers needed on every request ahead of the atlas handler. Preserve any named exports, such as Durable Object classes, in the new entry module.
+5. Run the existing project's local development command. Verify the checks below before releasing with its normal deployment process. The sample `wrangler.jsonc` is for testing the standalone build locally. A standalone deployment cannot reproduce the original private feedback service.
+
+### Check the installation
+
+- Visit `/`, `/world`, `/country/japan`, `/site/japantown`, `/story/halvorsen` and `/eat/`. Refresh each page. The adapter generates titles and sharing metadata for deep links.
+- Drag the globe. Press R while the globe has keyboard focus to cycle routes, Enter to read, Home to recenter, or Space to pause. Check that reduced motion starts paused.
+- Search for Japan, open a story, return to the map, and switch light and dark modes. Test a food search for “sambusa.”
+- On the private and local previews, suggestions stay in the form until a reader copies the note. The link opens the original editor’s form. Only the integrated Worker at `beehive-diplomacy.alexander-079.workers.dev` enables direct submissions to the existing `/api/feedback` handler. Confirm your handler returns JSON on success. If the deployment domain changes, update the host checks in `atlas.mjs` and `public/app.js`.
+- The production backend was unavailable for this package. The included verification script checks forwarding against an in-memory stand-in without sending any feedback. Confirm end-to-end delivery with the site's editor before release.
+
+### Maintain the edition
+
+- Edit story, location and food records in `public/data/`. The content and byline belong to the original Beehive Diplomacy project by Alexander Hill. Featured story introductions are in `public/app.js`.
+- Edit page layout in `public/index.html` and `public/eat/index.html`. The shared journal design is in `public/journal.css`, with the retained map and component styles in `public/styles.css`. The interactive sphere and elevated routes are in `public/globe.js`.
+- Run `node build-index.mjs` after adding assets or changing titles, routes or descriptions, then run `node verify.mjs` again. Keep `catalog.mjs` alongside `atlas.mjs`.
+- To roll back, restore the previous entry and assets configuration, then restore the prior release through the project's existing deployment process.
+
+### Sources and reuse
+
+The footer links to the image sources and licenses. Corresponding records are in `public/portraits/credits.json`, `public/features/credits.json` and `public/photos.js`. Keep the photographer and license links with redistributed images. The two illustrations were created with generative AI. The globe uses Natural Earth shaded relief and world-atlas boundaries. The Utah map uses U.S. Census data via us-atlas. Font licenses appear in `public/fonts/`. D3 and TopoJSON license notices are included at the package root.
+
+[Cloudflare asset bindings](https://developers.cloudflare.com/workers/static-assets/binding/) · [HTML routing](https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/) · [Natural Earth](https://www.naturalearthdata.com/)
+

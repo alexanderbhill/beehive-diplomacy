@@ -4,6 +4,8 @@ The people and places that tie Utah to the rest of the world, mapped place by pl
 
 Every story lives on a map. Tap a hexagon in Utah to see its stories, with dotted rays pointing toward the countries it reaches. Switch to **The World** to start from a country instead: arcs draw back to Utah, and the panel lists every story and tie.
 
+> **The live site is now the redesign in `atlas/`.** Edit content in `atlas/public/data/`, then run `node atlas/build-index.mjs` and `node atlas/verify.mjs`. The top-level `public/` folder is the previous version, kept for reference. See `atlas/README.md`. Sections below that mention `public/` describe the previous layout.
+
 ## What's in it
 
 - **Utah view**: hexagons sized by story count and colored by topic; one-tap topic chips that hide every other place; "Zoom to the Salt Lake Valley" and "Whole state"; on phones, a selection opens as a bottom sheet.
