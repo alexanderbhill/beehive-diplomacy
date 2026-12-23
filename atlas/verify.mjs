@@ -89,11 +89,14 @@ for(const f of ['/admin.html','/admin.js','/admin.css'])assert.ok(files.includes
   assert.equal(adminRes.status,200,'/admin serves');
   assert.ok((await adminRes.text()).includes('admin.js'),'/admin loads admin.js');
   const content=await (await test('/api/content',mock)).json();
-  assert.deepEqual(content,{featured:null,stories:{},eats:{},addedStories:[],addedEats:[]},'/api/content default without KV');
+  assert.deepEqual(content,{featured:null,stories:{},eats:{},addedStories:[],addedEats:[],sites:[],countries:[]},'/api/content default without KV');
   assert.equal((await test('/api/admin/me',mock)).status,401,'admin me unauthenticated');
   assert.equal((await test('/api/admin/analytics',mock)).status,401,'analytics unauthenticated');
+  assert.equal((await test('/api/admin/feedback',mock)).status,401,'inbox unauthenticated');
 }
-console.log('Round 3 checks passed: world default, accordions, admin route + APIs gated.');
+assert.ok(appJs.includes('overrides.sites')&&appJs.includes('overrides.countries')&&appJs.includes('o.pillar')&&appJs.includes('o.countries'),'topic/place/countries overrides merge');
+assert.ok(eatJs.includes('o.continent')&&eatJs.includes('o.county'),'restaurant field overrides merge');
+console.log('Round 3 checks passed: world default, accordions, admin route + APIs gated, topic/place/countries editable.');
 
 // --- New stories (102 total; #8 Somali and #9 Sundance skipped by editor) ---
 {

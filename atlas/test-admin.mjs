@@ -39,6 +39,17 @@ class FakeKV {
     this.map.set(key, { value, metadata: opts.metadata || null });
   }
   async delete(key) { this.map.delete(key); }
+  async list({ prefix = '', limit = 1000, cursor } = {}) {
+    const names = [...this.map.keys()].filter((k) => k.startsWith(prefix)).sort();
+    const start = cursor ? Number(cursor) : 0;
+    const page = names.slice(start, start + limit);
+    const complete = start + limit >= names.length;
+    return {
+      keys: page.map((name) => ({ name, metadata: this.map.get(name).metadata || null })),
+      list_complete: complete,
+      cursor: complete ? undefined : String(start + limit),
+    };
+  }
 }
 
 const kv = new FakeKV();
@@ -89,7 +100,9 @@ const password = process.env.ADMIN_TEST_PASSWORD;
     res.status === 200 && body.featured === null &&
     JSON.stringify(body.stories) === '{}' && JSON.stringify(body.eats) === '{}' &&
     Array.isArray(body.addedStories) && body.addedStories.length === 0 &&
-    Array.isArray(body.addedEats) && body.addedEats.length === 0);
+    Array.isArray(body.addedEats) && body.addedEats.length === 0 &&
+    Array.isArray(body.sites) && body.sites.length === 0 &&
+    Array.isArray(body.countries) && body.countries.length === 0);
   check('GET /api/content cache max-age=60',
     (res.headers.get('cache-control') || '').includes('max-age=60'));
 }
@@ -160,18 +173,25 @@ if (!password) {
         hidden: false,
       },
       'story-b': { hidden: true },
+      'story-c': { pillar: 'defense', site: 'new-place', countries: ['410', 'bhutan'] },
     },
-    eats: { 'eat-a': { name: 'Renamed', noteHtml: 'Tasty <i>indeed</i><style>p{}</style>' } },
+    eats: { 'eat-a': { name: 'Renamed', noteHtml: 'Tasty <i>indeed</i><style>p{}</style>',
+      country: 'Bhutan', countryGroup: 'Bhutan', continent: 'Asia', kind: 'Market',
+      county: 'Cache County', city: 'Logan', address: '1 <b>Main</b> St' } },
     addedStories: [{
       id: 'added-1', pillar: 'people', site: 'slc', countries: ['US'], title: 'Added',
       dek: 'Dek', bodyHtml: '<p>Body</p>', photoUrl: '', photoCaptionHtml: '',
     }],
     addedEats: [{
       id: 'added-eat-1', name: 'New Place', country: 'Peru', countryGroup: 'peru',
-      continent: 'South America', kind: 'restaurant', address: '1 Main St',
+      continent: 'South America', kind: 'Restaurant', address: '1 Main St',
       city: 'Salt Lake City', county: 'Salt Lake', noteHtml: '<p>Note</p>',
       photoUrl: '', photoCaptionHtml: '',
     }],
+    sites: [{ id: 'new-place', name: 'New Place', label: 'New Place', place: 'Logan',
+      county: 'Cache County', lon: -111.83, lat: 41.74 }],
+    countries: [{ id: 'bhutan', name: 'Bhutan', flag: '🇧🇹', point: [90.4, 27.5] },
+      { id: 'nowhere-land', name: 'Nowhere Land', flag: '', point: null }],
   };
   const put = await call(jsonReq('/api/admin/content', 'PUT', content, { cookie, 'x-csrf': csrf }));
   check('PUT /api/admin/content 200 ok', put.status === 200 && (await put.json()).ok === true,
@@ -185,6 +205,37 @@ if (!password) {
   check('stored bodyHtml keeps allowed markup + rel=noopener',
     html.includes('<b>bold</b>') && html.includes('<em>italics</em>') &&
     html.includes('<a href="https://example.com/x" rel="noopener">good link</a>'), html);
+  check('topic/place/countries overrides round-trip',
+    pub.stories['story-c'].pillar === 'defense' && pub.stories['story-c'].site === 'new-place' &&
+    JSON.stringify(pub.stories['story-c'].countries) === '["410","bhutan"]');
+  check('custom site/country round-trip',
+    pub.sites[0].id === 'new-place' && pub.sites[0].lat === 41.74 &&
+    pub.countries[0].name === 'Bhutan' && pub.countries[0].point[0] === 90.4 &&
+    pub.countries[1].point === null);
+  check('eat field overrides round-trip + label sanitized',
+    pub.eats['eat-a'].country === 'Bhutan' && pub.eats['eat-a'].continent === 'Asia' &&
+    pub.eats['eat-a'].kind === 'Market' && pub.eats['eat-a'].county === 'Cache County' &&
+    pub.eats['eat-a'].address === '1 Main St', JSON.stringify(pub.eats['eat-a']));
+
+  // Invalid topic/place/countries/continent/coords are rejected, not stored.
+  for (const [label, bad] of [
+    ['bad topic', { stories: { x: { pillar: 'National Security' } } }],
+    ['bad place id', { stories: { x: { site: 'Not A Slug!' } } }],
+    ['bad countries', { stories: { x: { countries: '410' } } }],
+    ['bad continent', { eats: { x: { continent: 'Atlantis' } } }],
+    ['bad kind', { eats: { x: { kind: 'Food truck' } } }],
+    ['bad site coords', { sites: [{ id: 'x', name: 'X', lon: -999, lat: 0 }] }],
+    ['bad country point', { countries: [{ id: 'x', name: 'X', point: [0, 999] }] }],
+    ['duplicate site id', { sites: [{ id: 'x', name: 'X', lon: 0, lat: 0 }, { id: 'x', name: 'Y', lon: 0, lat: 0 }] }],
+  ]) {
+    const res = await call(jsonReq('/api/admin/content', 'PUT',
+      { featured: null, stories: {}, eats: {}, addedStories: [], addedEats: [], sites: [], countries: [], ...bad },
+      { cookie, 'x-csrf': csrf }));
+    check('PUT rejects ' + label + ' 400', res.status === 400, `status ${res.status}`);
+  }
+  const stillThere = await (await call(req('/api/content'))).json();
+  check('rejected PUTs did not clobber stored content',
+    stillThere.stories['story-c'].pillar === 'defense' && stillThere.sites.length === 1);
   check('content round-trips (featured/hidden/added)',
     pub.featured[0] === 'story-a' && pub.stories['story-b'].hidden === true &&
     pub.addedStories[0].id === 'added-1' && pub.addedEats[0].name === 'New Place' &&
@@ -270,6 +321,62 @@ if (!password) {
     res.status === 200 && body.days.length === 30 &&
     today.views === 2 && today.visitors === 2 && today.countries.US === 2,
     JSON.stringify(today));
+
+  // --- feedback inbox: seeded as src/worker.js writes it ---
+  const seed = (key, record) => kv.put(key, JSON.stringify(record, null, 2),
+    { metadata: { kind: record.kind, context: record.context.slice(0, 80) } });
+  await seed('error:2026-12-20T10:00:00.000Z:abcd1234', {
+    kind: 'error', message: 'The Bolshoi date is wrong.', context: 'Story: The Night at the Bolshoi',
+    source: '', name: 'Reader One', email: 'one@example.com', page: '/story/choir',
+    receivedAt: '2026-12-20T10:00:00.000Z', country: 'US',
+  });
+  await seed('suggestion:2026-12-21T09:30:00.000Z:efgh5678', {
+    kind: 'suggestion', message: 'Utah and Bhutan both have archery diplomacy!',
+    context: '', source: 'https://example.com/archery', name: '', email: '',
+    page: '/', receivedAt: '2026-12-21T09:30:00.000Z', country: 'BT',
+  });
+  await seed('suggestion:2026-12-19T08:00:00.000Z:ijkl9012', {
+    kind: 'suggestion', message: 'Old idea, already handled.', context: '', source: '',
+    name: '', email: '', page: '/', receivedAt: '2026-12-19T08:00:00.000Z', country: 'US',
+    read: true, archived: true,
+  });
+  await kv.put('rl:203.0.113.1', '3'); // rate-limit key must not appear
+
+  const inboxUnauth = await call(req('/api/admin/feedback'));
+  check('GET /api/admin/feedback unauthenticated 401', inboxUnauth.status === 401);
+  const inbox = await (await call(req('/api/admin/feedback', { headers: { cookie } }))).json();
+  check('inbox lists 3 submissions newest-first, unread=2',
+    inbox.total === 3 && inbox.unread === 2 &&
+    inbox.items[0].kind === 'suggestion' && inbox.items[1].kind === 'error' &&
+    inbox.items[2].archived === true, JSON.stringify(inbox.items?.map((i) => i.id)));
+  check('inbox carries message/context/contact/page',
+    inbox.items[1].message.includes('Bolshoi') &&
+    inbox.items[1].context.includes('Night at the Bolshoi') &&
+    inbox.items[1].email === 'one@example.com' && inbox.items[1].page === '/story/choir');
+
+  const errId = inbox.items[1].id;
+  const badCsrfFb = await call(jsonReq('/api/admin/feedback/read', 'POST',
+    { id: errId, value: true }, { cookie, 'x-csrf': 'bogus' }));
+  check('feedback read bad CSRF 403', badCsrfFb.status === 403);
+  const badId = await call(jsonReq('/api/admin/feedback/delete', 'POST',
+    { id: 'adm:content' }, { cookie, 'x-csrf': csrf }));
+  check('feedback delete rejects non-feedback key 400', badId.status === 400);
+  const markRead = await call(jsonReq('/api/admin/feedback/read', 'POST',
+    { id: errId, value: true }, { cookie, 'x-csrf': csrf }));
+  const afterRead = await (await call(req('/api/admin/feedback', { headers: { cookie } }))).json();
+  check('mark read persists, unread drops to 1',
+    markRead.status === 200 && afterRead.unread === 1 &&
+    afterRead.items.find((i) => i.id === errId).read === true);
+  const archive = await call(jsonReq('/api/admin/feedback/archive', 'POST',
+    { id: errId, value: true }, { cookie, 'x-csrf': csrf }));
+  const afterArchive = await (await call(req('/api/admin/feedback', { headers: { cookie } }))).json();
+  check('archive persists', archive.status === 200 &&
+    afterArchive.items.find((i) => i.id === errId).archived === true);
+  const del = await call(jsonReq('/api/admin/feedback/delete', 'POST',
+    { id: errId }, { cookie, 'x-csrf': csrf }));
+  const afterDelete = await (await call(req('/api/admin/feedback', { headers: { cookie } }))).json();
+  check('delete removes submission', del.status === 200 && afterDelete.total === 2 &&
+    !afterDelete.items.some((i) => i.id === errId));
 
   // --- logout clears the cookie; me without it is 401 ---
   const out = await call(req('/api/admin/logout', {

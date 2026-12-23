@@ -81,11 +81,21 @@ light/dark toggle and no stored preference.
 its SHA-256 hash is in `atlas/admin.mjs`). It can reorder featured stories,
 edit story/person/restaurant text with bold/italic/links, replace photos and
 captions, hide or add stories, people, and restaurants, and view analytics.
+Topic (one-word list), Utah place, and countries are editable for every
+story/person, as are a restaurant's country, continent, kind, county, city,
+and address. The place picker can create a new Utah place (name, city,
+county, latitude/longitude for the pin) and the country picker a new country
+record (name, optional flag, optional coordinates for a world-map dot/arc);
+both persist in the overlay (`sites` / `countries` in `adm:content`) and
+merge into the public map, filters, drawer, search, and stats.
 Edits persist in the existing `FEEDBACK` KV namespace (`adm:content`,
 `adm:photo:<id>`) and apply live: public pages fetch `/api/content` and merge
 overrides over the built-in data, falling back to the built-in site if the
 API is unavailable. Uploaded photos are served from `/api/photo/<id>`.
-The admin has its own day/night toggle; the public site still follows the
+An Inbox tab lists form submissions (error reports and suggestions/ideas,
+stored by `src/worker.js` as `error:`/`suggestion:` KV keys) newest-first
+with an unread badge; submissions can be marked read/unread, archived, or
+deleted, and filtered by type. The admin has its own day/night toggle; the public site still follows the
 operating system. The map defaults to the World view; World Table county and
 country groups start collapsed as accordions.
 

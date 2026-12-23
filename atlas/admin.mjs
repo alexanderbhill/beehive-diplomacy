@@ -22,7 +22,7 @@ const PHOTO_MAX_BYTES = 2.5 * 1024 * 1024;
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ANALYTICS_MAP_CAP = 500;
 
-const defaultContent = () => ({ featured: null, stories: {}, eats: {}, addedStories: [], addedEats: [] });
+const defaultContent = () => ({ featured: null, stories: {}, eats: {}, addedStories: [], addedEats: [], sites: [], countries: [] });
 const emptyDay = () => ({
   views: 0, visitors: {}, pages: {}, countries: {}, regions: {},
   cities: {}, referrers: {}, devices: {},
@@ -221,7 +221,46 @@ function checkPhotoUrl(value, field) {
   throw new BadContent(`${field} must be an http(s) URL or a site-relative path.`);
 }
 
+// One-word topics (ids match BD.pillars in public/data/core.js).
+const TOPICS = new Set(['gov', 'defense', 'trade', 'faith', 'edu', 'culture', 'civic', 'people']);
+const CONTINENTS = new Set(['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania']);
+const EAT_KINDS = new Set(['Restaurant', 'Market', 'Restaurant & market', 'Bakery', 'Deli', 'Coffee']);
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+// Plain-text label: no angle brackets/control chars, collapsed whitespace.
+function checkLabel(value, field, max) {
+  checkString(value, field, max);
+  const clean = value.replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (clean.length > max) throw new BadContent(`${field} is too long (max ${max}).`);
+  return clean;
+}
+function checkChoice(allowed) {
+  return (v, f) => {
+    if (typeof v !== 'string' || !allowed.has(v)) throw new BadContent(`${f} is not a valid choice.`);
+    return v;
+  };
+}
+function checkIdList(value, field) {
+  if (!Array.isArray(value) || value.length > 50 ||
+      value.some((c) => typeof c !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{0,79}$/.test(c))) {
+    throw new BadContent(`${field} must be an array of country ids.`);
+  }
+  return [...new Set(value)];
+}
+
 const FIELD_RULES = {
+  pillar: checkChoice(TOPICS),
+  site: (v, f) => {
+    if (typeof v !== 'string' || !ID_RE.test(v)) throw new BadContent(`${f} must be a place id.`);
+    return v;
+  },
+  countries: checkIdList,
+  country: (v, f) => checkLabel(v, f, 100),
+  countryGroup: (v, f) => checkLabel(v, f, 100),
+  continent: checkChoice(CONTINENTS),
+  kind: checkChoice(EAT_KINDS),
+  county: (v, f) => checkLabel(v, f, 100),
+  city: (v, f) => checkLabel(v, f, 100),
+  address: (v, f) => checkLabel(v, f, 300),
   title: (v, f) => checkString(v, f, 500),
   name: (v, f) => checkString(v, f, 500),
   dek: (v, f) => checkString(v, f, 2000),
@@ -245,8 +284,8 @@ function cleanFields(obj, allowed, where) {
   return out;
 }
 
-const STORY_OVERRIDE_FIELDS = ['title', 'dek', 'bodyHtml', 'photoUrl', 'photoCaptionHtml', 'hidden'];
-const EAT_OVERRIDE_FIELDS = ['name', 'noteHtml', 'photoUrl', 'photoCaptionHtml', 'hidden'];
+const STORY_OVERRIDE_FIELDS = ['title', 'dek', 'bodyHtml', 'photoUrl', 'photoCaptionHtml', 'hidden', 'pillar', 'site', 'countries'];
+const EAT_OVERRIDE_FIELDS = ['name', 'noteHtml', 'photoUrl', 'photoCaptionHtml', 'hidden', 'country', 'countryGroup', 'continent', 'kind', 'county', 'city', 'address'];
 
 function cleanOverrides(obj, allowed, where) {
   if (obj === undefined) return {};
@@ -277,13 +316,11 @@ function cleanAdded(list, spec, where) {
         }
         out[field] = value;
       } else if (kind === 'countries') {
-        if (value === undefined) out[field] = [];
-        else if (!Array.isArray(value) || value.length > 50 ||
-                 value.some((c) => typeof c !== 'string' || c.length > 100)) {
-          throw new BadContent(`${at}.countries must be an array of strings.`);
-        } else out[field] = [...value];
+        out[field] = value === undefined ? [] : checkIdList(value, `${at}.countries`);
+      } else if (kind === 'field') {
+        out[field] = FIELD_RULES[field](value, `${at}.${field}`);
       } else if (FIELD_RULES[field]) {
-        out[field] = value === undefined ? '' : FIELD_RULES[field](value, `${at}.${field}`);
+        out[field] = value === undefined || value === '' ? '' : FIELD_RULES[field](value, `${at}.${field}`);
       } else {
         out[field] = value === undefined ? '' : checkString(value, `${at}.${field}`, 500);
       }
@@ -293,7 +330,7 @@ function cleanAdded(list, spec, where) {
 }
 
 const ADDED_STORY_SPEC = {
-  id: 'id', pillar: 'text', site: 'text', countries: 'countries', title: 'text',
+  id: 'id', pillar: 'field', site: 'field', countries: 'countries', title: 'text',
   dek: 'text', bodyHtml: 'text', photoUrl: 'text', photoCaptionHtml: 'text',
 };
 const ADDED_EAT_SPEC = {
@@ -301,6 +338,70 @@ const ADDED_EAT_SPEC = {
   kind: 'text', address: 'text', city: 'text', county: 'text',
   noteHtml: 'text', photoUrl: 'text', photoCaptionHtml: 'text',
 };
+
+function checkCoord(value, field, min, max) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new BadContent(`${field} must be a number between ${min} and ${max}.`);
+  }
+  return Math.round(value * 1e6) / 1e6;
+}
+
+// Admin-created Utah places: {id, name, label, place, county, lon, lat}.
+function cleanCustomSites(list) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > 200) throw new BadContent('sites must be an array.');
+  const seen = new Set();
+  return list.map((item, i) => {
+    const at = `sites[${i}]`;
+    if (!isPlainObject(item) || typeof item.id !== 'string' || !ID_RE.test(item.id)) {
+      throw new BadContent(`${at}.id must be a place id.`);
+    }
+    if (seen.has(item.id)) throw new BadContent(`${at}.id is duplicated.`);
+    seen.add(item.id);
+    const name = checkLabel(item.name, `${at}.name`, 200);
+    if (!name) throw new BadContent(`${at}.name is required.`);
+    return {
+      id: item.id, name,
+      label: item.label === undefined ? '' : checkLabel(item.label, `${at}.label`, 100),
+      place: item.place === undefined ? '' : checkLabel(item.place, `${at}.place`, 200),
+      county: item.county === undefined ? '' : checkLabel(item.county, `${at}.county`, 100),
+      lon: checkCoord(item.lon, `${at}.lon`, -180, 180),
+      lat: checkCoord(item.lat, `${at}.lat`, -90, 90),
+    };
+  });
+}
+
+// Admin-created country records: {id, name, flag, point:[lon,lat]|null}.
+// point places a dot on the world map for places with no polygon (like
+// Hawai'i/Tibet in the built-in data); null = listed, no dot.
+function cleanCustomCountries(list) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > 200) throw new BadContent('countries must be an array.');
+  const seen = new Set();
+  return list.map((item, i) => {
+    const at = `countries[${i}]`;
+    if (!isPlainObject(item) || typeof item.id !== 'string' || !ID_RE.test(item.id)) {
+      throw new BadContent(`${at}.id must be a country id.`);
+    }
+    if (seen.has(item.id)) throw new BadContent(`${at}.id is duplicated.`);
+    seen.add(item.id);
+    const name = checkLabel(item.name, `${at}.name`, 100);
+    if (!name) throw new BadContent(`${at}.name is required.`);
+    let point = null;
+    if (item.point !== undefined && item.point !== null) {
+      if (!Array.isArray(item.point) || item.point.length !== 2) {
+        throw new BadContent(`${at}.point must be [lon, lat] or null.`);
+      }
+      point = [checkCoord(item.point[0], `${at}.point[0]`, -180, 180),
+               checkCoord(item.point[1], `${at}.point[1]`, -90, 90)];
+    }
+    return {
+      id: item.id, name,
+      flag: item.flag === undefined ? '' : checkLabel(item.flag, `${at}.flag`, 16),
+      point,
+    };
+  });
+}
 
 function cleanContent(input) {
   if (!isPlainObject(input)) throw new BadContent('Content must be an object.');
@@ -318,6 +419,8 @@ function cleanContent(input) {
     eats: cleanOverrides(input.eats, EAT_OVERRIDE_FIELDS, 'eats'),
     addedStories: cleanAdded(input.addedStories, ADDED_STORY_SPEC, 'addedStories'),
     addedEats: cleanAdded(input.addedEats, ADDED_EAT_SPEC, 'addedEats'),
+    sites: cleanCustomSites(input.sites),
+    countries: cleanCustomCountries(input.countries),
   };
 }
 
@@ -559,6 +662,90 @@ async function analytics(request, env, url) {
   return json({ days: out }, 200, { 'cache-control': 'no-store' });
 }
 
+// ---------- feedback inbox ----------
+// Submissions are written by src/worker.js (unchanged): keys
+//   error:<ISO timestamp>:<rand>       report-an-error form
+//   suggestion:<ISO timestamp>:<rand>  suggest-a-tie / suggest-a-story form
+// values are JSON {kind, message, context, source, name, email, page,
+// receivedAt, country} with KV metadata {kind, context}. Read/archive state
+// is added to the record by the admin actions below (read/archived booleans);
+// the write path never sets them, so new submissions arrive unread.
+
+const FEEDBACK_PREFIXES = ['error:', 'suggestion:'];
+const FEEDBACK_KEY_RE = /^(error|suggestion):.{1,80}:[A-Za-z0-9-]{1,64}$/; // ISO timestamps contain colons
+const FEEDBACK_LIST_CAP = 500;
+
+async function listFeedbackKeys(env) {
+  const keys = [];
+  for (const prefix of FEEDBACK_PREFIXES) {
+    let cursor;
+    do {
+      const page = await env.FEEDBACK.list({ prefix, limit: 1000, cursor });
+      for (const k of page.keys || []) keys.push(k.name);
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor && keys.length < FEEDBACK_LIST_CAP);
+  }
+  return keys.slice(0, FEEDBACK_LIST_CAP);
+}
+
+async function feedbackInbox(request, env) {
+  const auth = await requireAuth(request);
+  if (auth.response) return auth.response;
+  if (!env.FEEDBACK || typeof env.FEEDBACK.list !== 'function') {
+    return err(503, 'Feedback storage is not set up.');
+  }
+  const keys = await listFeedbackKeys(env);
+  const items = [];
+  for (const key of keys) {
+    let record = null;
+    try { record = JSON.parse((await env.FEEDBACK.get(key)) || 'null'); } catch { record = null; }
+    if (!isPlainObject(record)) continue;
+    items.push({
+      id: key,
+      kind: record.kind === 'error' ? 'error' : 'suggestion',
+      message: typeof record.message === 'string' ? record.message : '',
+      context: typeof record.context === 'string' ? record.context : '',
+      source: typeof record.source === 'string' ? record.source : '',
+      name: typeof record.name === 'string' ? record.name : '',
+      email: typeof record.email === 'string' ? record.email : '',
+      page: typeof record.page === 'string' ? record.page : '',
+      country: typeof record.country === 'string' ? record.country : '',
+      receivedAt: typeof record.receivedAt === 'string' ? record.receivedAt : key.split(':')[1] || '',
+      read: record.read === true,
+      archived: record.archived === true,
+    });
+  }
+  items.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+  return json({
+    items,
+    unread: items.filter((i) => !i.read && !i.archived).length,
+    total: items.length,
+  }, 200, { 'cache-control': 'no-store' });
+}
+
+// Shared handler for mark-read / archive / delete: {id, value?} + CSRF.
+async function feedbackAction(request, env, action) {
+  const auth = await requireAuth(request, { csrf: true });
+  if (auth.response) return auth.response;
+  if (!env.FEEDBACK) return err(503, 'Feedback storage is not set up.');
+  let body;
+  try { body = await request.json(); } catch { return err(400, 'Body must be JSON.'); }
+  const id = isPlainObject(body) ? body.id : null;
+  if (typeof id !== 'string' || !FEEDBACK_KEY_RE.test(id)) return err(400, 'Invalid submission id.');
+  if (action === 'delete') {
+    await env.FEEDBACK.delete(id);
+    return json({ ok: true });
+  }
+  let record = null;
+  try { record = JSON.parse((await env.FEEDBACK.get(id)) || 'null'); } catch { record = null; }
+  if (!isPlainObject(record)) return err(404, 'Submission not found.');
+  record[action === 'archive' ? 'archived' : 'read'] = body.value !== false;
+  await env.FEEDBACK.put(id, JSON.stringify(record, null, 2), {
+    metadata: { kind: record.kind || id.split(':')[0], context: String(record.context || '').slice(0, 80) },
+  });
+  return json({ ok: true });
+}
+
 // ---------- router ----------
 // Returns a Response for admin/content/track/photo routes, or null for
 // anything else (notably /api/feedback, which atlas.mjs must not capture).
@@ -602,6 +789,15 @@ export async function handleAdmin(request, env, url) {
   if (path === '/api/admin/photo') {
     if (method !== 'POST') return err(405, 'Use POST.');
     return uploadPhoto(request, env);
+  }
+  if (path === '/api/admin/feedback') {
+    if (method !== 'GET') return err(405, 'Use GET.');
+    return feedbackInbox(request, env);
+  }
+  if (path === '/api/admin/feedback/read' || path === '/api/admin/feedback/archive' ||
+      path === '/api/admin/feedback/delete') {
+    if (method !== 'POST') return err(405, 'Use POST.');
+    return feedbackAction(request, env, path.split('/').pop());
   }
   if (path === '/api/admin/analytics') {
     if (method !== 'GET') return err(405, 'Use GET.');

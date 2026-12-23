@@ -86,16 +86,43 @@
       stories: c.stories && typeof c.stories === "object" ? c.stories : {},
       eats: c.eats && typeof c.eats === "object" ? c.eats : {},
       addedStories: Array.isArray(c.addedStories) ? c.addedStories : [],
-      addedEats: Array.isArray(c.addedEats) ? c.addedEats : []
+      addedEats: Array.isArray(c.addedEats) ? c.addedEats : [],
+      sites: Array.isArray(c.sites) ? c.sites : [],
+      countries: Array.isArray(c.countries) ? c.countries : []
     };
   }
+
+  /* Admin-created places/countries (content.sites / content.countries)
+     join the built-in records everywhere in the editor. */
+  const allSites = () => {
+    const seen = new Set(sites.map(x => x.id));
+    return sites.concat((content.sites || []).filter(x => x && x.id && !seen.has(x.id)));
+  };
+  const allCountries = () => {
+    const out = Object.assign({}, countries);
+    for (const c of content.countries || []) {
+      if (c && c.id && !out[c.id]) out[c.id] = { name: c.name || c.id, flag: c.flag || "" };
+    }
+    return out;
+  };
+  const siteName = id => {
+    const found = allSites().find(x => x.id === id);
+    return found ? found.name : id;
+  };
+  const anyCountryName = id => {
+    const all = allCountries();
+    return (all[id] && all[id].name) || id;
+  };
 
   /* Merged views: base item + overlay (or an added item as-is). */
   function mergedStories() {
     const out = baseStories.map(s => {
       const o = content.stories[s.id] || {};
       return {
-        id: s.id, added: false, pillar: s.pillar, site: s.site, countries: s.countries || [],
+        id: s.id, added: false,
+        pillar: o.pillar && pillars[o.pillar] ? o.pillar : s.pillar,
+        site: o.site || s.site,
+        countries: Array.isArray(o.countries) ? o.countries.slice() : (s.countries || []),
         title: o.title != null ? o.title : s.title,
         dek: o.dek != null ? o.dek : (s.dek || ""),
         bodyHtml: o.bodyHtml != null ? o.bodyHtml : baseBodyHtml(s),
@@ -126,8 +153,13 @@
         photoUrl: o.photoUrl != null ? o.photoUrl : baseEatPhotoUrl(e),
         photoCaptionHtml: o.photoCaptionHtml != null ? o.photoCaptionHtml : "",
         hidden: !!o.hidden, edited: Object.keys(o).length > 0,
-        country: e.country || "", countryGroup: e.countryGroup || "", continent: e.continent || "",
-        kind: e.kind || "", address: e.address || "", city: e.city || "", county: e.county || "",
+        country: o.country != null ? o.country : (e.country || ""),
+        countryGroup: o.countryGroup != null ? o.countryGroup : (e.countryGroup || ""),
+        continent: o.continent != null ? o.continent : (e.continent || ""),
+        kind: o.kind != null ? o.kind : (e.kind || ""),
+        address: o.address != null ? o.address : (e.address || ""),
+        city: o.city != null ? o.city : (e.city || ""),
+        county: o.county != null ? o.county : (e.county || ""),
         base: e
       };
     });
@@ -145,8 +177,8 @@
   }
   const storyMeta = s => [
     pillars[s.pillar] ? pillars[s.pillar].name : s.pillar,
-    siteById[s.site] ? siteById[s.site].name : s.site,
-    (s.countries || []).map(countryName).join(", ")
+    siteName(s.site),
+    (s.countries || []).map(anyCountryName).join(", ")
   ].filter(Boolean).join(" · ");
   const eatMeta = e => [e.kind, e.country, [e.city, e.county].filter(Boolean).join(", ")]
     .filter(Boolean).join(" · ");
@@ -300,19 +332,20 @@
     renderList("people");
     renderList("restaurants");
     loadAnalytics();
+    loadInbox();
     // Default dish-photo captions, so the editor can show what the site prints.
     fetch("/eats-photos/credits.json", { credentials: "same-origin" })
       .then(r => (r.ok ? r.json() : {}))
       .then(c => { eatCredits = c || {}; })
       .catch(() => { /* captions just won't preview */ });
     const tab = (location.hash || "").replace("#", "");
-    if (["analytics", "featured", "stories", "people", "restaurants"].includes(tab)) switchTab(tab);
+    if (["inbox", "analytics", "featured", "stories", "people", "restaurants"].includes(tab)) switchTab(tab);
   }
 
   /* ---------------- Tabs ---------------- */
   function switchTab(name) {
     $$(".tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"));
-    ["analytics", "featured", "stories", "people", "restaurants"].forEach(n => {
+    ["inbox", "analytics", "featured", "stories", "people", "restaurants"].forEach(n => {
       $("#panel-" + n).hidden = n !== name;
     });
     if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
@@ -325,6 +358,109 @@
       e.returnValue = "";
     }
   });
+
+  /* ---------------- Inbox (form submissions) ---------------- */
+  let inboxItems = [];
+  let inboxFilter = "";
+  const KIND_LABEL = { error: "Error report", suggestion: "Idea / tie" };
+
+  function paintInboxBadge(unread) {
+    const badge = $("#inbox-badge");
+    badge.hidden = !unread;
+    badge.textContent = unread > 99 ? "99+" : String(unread || "");
+  }
+
+  async function loadInbox() {
+    const body = $("#inbox-body");
+    let data;
+    try {
+      data = await api("/api/admin/feedback");
+    } catch (err) {
+      if (err.status === 401) { sessionExpired(); return; }
+      body.innerHTML = '<div class="empty-state">Inbox could not be loaded (' + esc(err.message) + ').</div>';
+      return;
+    }
+    inboxItems = Array.isArray(data.items) ? data.items : [];
+    paintInboxBadge(data.unread || 0);
+    renderInbox();
+  }
+  $("#inbox-refresh").addEventListener("click", loadInbox);
+  $$("[data-inbox-filter]").forEach(b => b.addEventListener("click", () => {
+    inboxFilter = b.dataset.inboxFilter;
+    $$("[data-inbox-filter]").forEach(x =>
+      x.setAttribute("aria-pressed", x.dataset.inboxFilter === inboxFilter ? "true" : "false"));
+    renderInbox();
+  }));
+  $("#inbox-show-archived").addEventListener("change", renderInbox);
+
+  function renderInbox() {
+    const showArchived = $("#inbox-show-archived").checked;
+    const shown = inboxItems.filter(i =>
+      (!inboxFilter || i.kind === inboxFilter) && (showArchived || !i.archived));
+    const unread = inboxItems.filter(i => !i.read && !i.archived).length;
+    $("#inbox-count").textContent = shown.length + " of " + inboxItems.length + " shown" +
+      (unread ? " · " + unread + " unread" : "");
+    const body = $("#inbox-body");
+    if (!shown.length) {
+      body.innerHTML = '<div class="empty-state">' +
+        (inboxItems.length ? "Nothing matches that filter." :
+          "No submissions yet — fixes, errors, and ideas people send will land here.") + "</div>";
+      return;
+    }
+    body.innerHTML = '<ul class="inbox-list">' + shown.map(i => {
+      const when = i.receivedAt ? new Date(i.receivedAt) : null;
+      const whenText = when && !isNaN(when)
+        ? when.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "";
+      const contact = [i.name, i.email].filter(Boolean).join(" · ");
+      const meta = [contact, i.page, i.country].filter(Boolean).join(" · ");
+      return '<li class="inbox-item' + (i.read ? "" : " unread") + (i.archived ? " is-archived" : "") +
+        '" data-id="' + esc(i.id) + '">' +
+        '<div class="inbox-head"><span class="inbox-kind ' + esc(i.kind) + '">' +
+        esc(KIND_LABEL[i.kind] || i.kind) + "</span>" +
+        (i.read ? "" : '<span class="badge teal">New</span>') +
+        (i.archived ? '<span class="badge">Archived</span>' : "") +
+        '<span class="inbox-when">' + esc(whenText) + "</span></div>" +
+        (i.context ? '<p class="inbox-context">' + esc(i.context) + "</p>" : "") +
+        '<p class="inbox-message">' + esc(i.message) + "</p>" +
+        (i.source ? '<p class="inbox-meta">Source: ' + esc(i.source) + "</p>" : "") +
+        (meta ? '<p class="inbox-meta">' + esc(meta) +
+          (i.email ? ' — <a href="mailto:' + esc(i.email) + '">reply by email</a>' : "") + "</p>" : "") +
+        '<div class="inbox-actions">' +
+        '<button type="button" class="small-btn" data-act="read">' +
+        (i.read ? "Mark unread" : "Mark read") + "</button>" +
+        '<button type="button" class="small-btn" data-act="archive">' +
+        (i.archived ? "Unarchive" : "Archive") + "</button>" +
+        '<button type="button" class="small-btn danger" data-act="delete">Delete</button>' +
+        "</div></li>";
+    }).join("") + "</ul>";
+    $$(".inbox-item", body).forEach(li => {
+      const item = inboxItems.find(i => i.id === li.dataset.id);
+      $$("[data-act]", li).forEach(btn => btn.addEventListener("click", async () => {
+        const act = btn.dataset.act;
+        if (act === "delete" && !confirm("Delete this submission for good?")) return;
+        btn.disabled = true;
+        try {
+          await api("/api/admin/feedback/" + act, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(act === "delete" ? { id: item.id }
+              : { id: item.id, value: act === "read" ? !item.read : !item.archived })
+          });
+          if (act === "delete") inboxItems = inboxItems.filter(i => i.id !== item.id);
+          else if (act === "read") item.read = !item.read;
+          else item.archived = !item.archived;
+          paintInboxBadge(inboxItems.filter(i => !i.read && !i.archived).length);
+          renderInbox();
+          toast(act === "delete" ? "Deleted." : act === "archive"
+            ? (item.archived ? "Archived." : "Unarchived.")
+            : (item.read ? "Marked read." : "Marked unread."));
+        } catch (err) {
+          if (err.status === 401) sessionExpired();
+          else { toast("That didn't save: " + err.message, true); btn.disabled = false; }
+        }
+      }));
+    });
+  }
 
   /* ---------------- Analytics ---------------- */
   async function loadAnalytics() {
@@ -698,16 +834,76 @@
   const pillarOptions = includePeople => Object.entries(pillars)
     .filter(([id]) => includePeople || id !== "people")
     .map(([id, p]) => [id, p.name]);
-  const siteOptions = () => sites.slice()
+  const siteOptions = () => allSites().slice()
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(s => [s.id, s.name + (s.place ? " — " + s.place : "")]);
 
-  // Searchable checkbox list of countries (values are BD.countries ids).
-  function countryPicker(selectedIds) {
+  /* Utah place picker: existing places plus "＋ New place…", which opens
+     name / city / county / latitude / longitude fields (coords default to
+     Salt Lake City; the pin lands wherever they point). The new place is
+     only written to content.sites when the editor saves (getNew()). */
+  function sitePicker(currentId, onChange) {
+    const wrap = document.createElement("div");
+    const options = siteOptions();
+    if (currentId && !options.some(([v]) => v === currentId)) options.unshift([currentId, currentId]);
+    const sel = selectField("Utah place", options.concat([["__new__", "＋ New place…"]]),
+      currentId || (options[0] && options[0][0]));
+    wrap.appendChild(sel.el);
+    const fresh = document.createElement("div");
+    fresh.hidden = true;
+    const name = textField("New place name", "", { placeholder: "e.g. Ogden Union Station" });
+    const place = textField("City / area", "", { placeholder: "e.g. Ogden" });
+    const county = textField("County", "", { placeholder: "e.g. Weber County" });
+    const lat = textField("Latitude", "40.76", { placeholder: "40.76" });
+    const lon = textField("Longitude", "-111.89", { placeholder: "-111.89" });
+    const rowA = document.createElement("div"); rowA.className = "row2";
+    rowA.append(place.el, county.el);
+    const rowB = document.createElement("div"); rowB.className = "row2";
+    rowB.append(lat.el, lon.el);
+    const hint = document.createElement("p");
+    hint.className = "note";
+    hint.textContent = "The map pin goes at these coordinates (approximate is fine — " +
+      "Salt Lake City is 40.76, -111.89; Ogden 41.22, -111.97; Provo 40.23, -111.66).";
+    fresh.append(name.el, rowA, rowB, hint);
+    wrap.appendChild(fresh);
+    const sync = () => { fresh.hidden = sel.get() !== "__new__"; };
+    sel.input.addEventListener("change", () => { sync(); onChange(); });
+    [name, place, county, lat, lon].forEach(f => f.input.addEventListener("input", onChange));
+    sync();
+    const numOr = (v, fallback) => {
+      const n = parseFloat(v);
+      return Number.isFinite(n) ? n : fallback;
+    };
+    return {
+      el: wrap,
+      get() {
+        if (sel.get() !== "__new__") return sel.get();
+        const taken = new Set(allSites().map(x => x.id));
+        return uniqueId(slugify(name.get()) || "new-place", taken);
+      },
+      getNew() {
+        if (sel.get() !== "__new__" || !name.get()) return null;
+        return {
+          id: this.get(), name: name.get(), label: name.get(),
+          place: place.get(), county: county.get(),
+          lat: Math.min(90, Math.max(-90, numOr(lat.get(), 40.76))),
+          lon: Math.min(180, Math.max(-180, numOr(lon.get(), -111.89)))
+        };
+      },
+      valid: () => sel.get() !== "__new__" || !!name.get()
+    };
+  }
+
+  /* Searchable checkbox list of countries (values are country ids), plus
+     "＋ Add a new country" for records the atlas doesn't have yet. New
+     countries are written to content.countries only when the editor saves
+     (getNew()); optional latitude/longitude puts a dot + arc endpoint on
+     the world map. */
+  function countryPicker(selectedIds, onChange) {
     const selected = new Set(selectedIds || []);
     const wrap = document.createElement("div");
     wrap.className = "country-picker";
-    const entries = Object.entries(countries)
+    const entries = Object.entries(allCountries())
       .map(([id, c]) => [id, c.name])
       .sort((a, b) => a[1].localeCompare(b[1]));
     wrap.innerHTML =
@@ -726,11 +922,68 @@
         l.style.display = !q || l.dataset.name.includes(q) ? "" : "none";
       });
     });
+    const pending = []; // new country records created in this picker
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "ghost-btn";
+    addBtn.textContent = "＋ Add a new country";
+    const fresh = document.createElement("div");
+    fresh.hidden = true;
+    const cName = textField("Country name", "", { placeholder: "e.g. Bhutan" });
+    const cFlag = textField("Flag emoji (optional)", "", { placeholder: "🇧🇹" });
+    const cLat = textField("Latitude (optional)", "", { placeholder: "27.5" });
+    const cLon = textField("Longitude (optional)", "", { placeholder: "90.4" });
+    const rowA = document.createElement("div"); rowA.className = "row2";
+    rowA.append(cName.el, cFlag.el);
+    const rowB = document.createElement("div"); rowB.className = "row2";
+    rowB.append(cLat.el, cLon.el);
+    const hint = document.createElement("p");
+    hint.className = "note";
+    hint.textContent = "Coordinates put a dot and arc endpoint on the world map; " +
+      "leave them blank and the country is still listed and searchable.";
+    const addConfirm = document.createElement("button");
+    addConfirm.type = "button";
+    addConfirm.className = "small-btn";
+    addConfirm.textContent = "Add country";
+    fresh.append(rowA, rowB, hint, addConfirm);
+    addBtn.addEventListener("click", () => { fresh.hidden = !fresh.hidden; if (!fresh.hidden) cName.input.focus(); });
+    addConfirm.addEventListener("click", () => {
+      if (!cName.get()) { toast("Give the new country a name first.", true); cName.input.focus(); return; }
+      const taken = new Set(Object.keys(allCountries()).concat(pending.map(c => c.id)));
+      const lat = parseFloat(cLat.get()), lon = parseFloat(cLon.get());
+      const record = {
+        id: uniqueId(slugify(cName.get()) || "new-country", taken),
+        name: cName.get(), flag: cFlag.get(),
+        point: Number.isFinite(lat) && Number.isFinite(lon)
+          ? [Math.min(180, Math.max(-180, lon)), Math.min(90, Math.max(-90, lat))] : null
+      };
+      pending.push(record);
+      const label = document.createElement("label");
+      label.dataset.name = record.name.toLowerCase();
+      label.innerHTML = '<input type="checkbox" value="' + esc(record.id) + '" checked> ' + esc(record.name);
+      $(".country-list", wrap).appendChild(label);
+      label.querySelector("input").addEventListener("change", onChange);
+      cName.input.value = ""; cFlag.input.value = ""; cLat.input.value = ""; cLon.input.value = "";
+      fresh.hidden = true;
+      onChange();
+    });
+    wrap.append(addBtn, fresh);
+    const boxes = () => $$('.country-list input[type="checkbox"]', wrap);
+    boxes().forEach(i => i.addEventListener("change", onChange));
     return {
       el: wrap,
-      inputs: $$('input[type="checkbox"]', wrap),
-      get: () => $$('input[type="checkbox"]:checked', wrap).map(i => i.value)
+      get: () => boxes().filter(i => i.checked).map(i => i.value),
+      getNew: () => pending.filter(c => boxes().some(i => i.value === c.id && i.checked))
     };
+  }
+
+  /* Merge picker-created places/countries into the overlay (on save). */
+  function absorbNew(sitePick, countryPick) {
+    const site = sitePick && sitePick.getNew();
+    if (site && !content.sites.some(x => x.id === site.id)) content.sites.push(site);
+    for (const c of (countryPick ? countryPick.getNew() : [])) {
+      if (!content.countries.some(x => x.id === c.id)) content.countries.push(c);
+    }
   }
 
   function uniqueId(baseSlug, taken) {
@@ -870,34 +1123,25 @@
     dek.input.addEventListener("input", touch("dek"));
     form.append(title.el, dek.el);
 
-    // Topic / place / countries: editable for added items; base items keep
-    // the map wiring from the data files, shown here for reference.
-    let pillarSel = null, siteSel = null, countryPick = null;
-    if (item.added) {
-      const row = document.createElement("div");
-      row.className = "row2";
-      if (isPerson) {
-        const fixed = textField("Topic", "People");
-        fixed.input.disabled = true;
-        row.appendChild(fixed.el);
-      } else {
-        pillarSel = selectField("Topic", pillarOptions(false), item.pillar);
-        pillarSel.input.addEventListener("change", touch("pillar"));
-        row.appendChild(pillarSel.el);
-      }
-      siteSel = selectField("Utah place", siteOptions(), item.site);
-      siteSel.input.addEventListener("change", touch("site"));
-      row.appendChild(siteSel.el);
-      form.appendChild(row);
-      countryPick = countryPicker(item.countries);
-      countryPick.inputs.forEach(i => i.addEventListener("change", touch("countries")));
-      form.appendChild(countryPick.el);
+    // Topic / place / countries: editable for every story and person.
+    // (People stay in the People topic; stories pick among the other seven.)
+    let pillarSel = null;
+    const row = document.createElement("div");
+    row.className = "row2";
+    if (isPerson) {
+      const fixed = textField("Topic", "People");
+      fixed.input.disabled = true;
+      row.appendChild(fixed.el);
     } else {
-      const meta = document.createElement("p");
-      meta.className = "note";
-      meta.textContent = storyMeta(item) + " — topic, place, and countries come from the atlas data and aren't edited here.";
-      form.appendChild(meta);
+      pillarSel = selectField("Topic", pillarOptions(false), item.pillar);
+      pillarSel.input.addEventListener("change", touch("pillar"));
+      row.appendChild(pillarSel.el);
     }
+    const sitePick = sitePicker(item.site, touch("site"));
+    row.appendChild(sitePick.el);
+    form.appendChild(row);
+    const countryPick = countryPicker(item.countries, touch("countries"));
+    form.appendChild(countryPick.el);
 
     const body = richField("Body", item.bodyHtml, {
       tall: true, placeholder: "Write the story…",
@@ -965,7 +1209,9 @@
     form.addEventListener("submit", async e => {
       e.preventDefault();
       if (!title.get()) { toast("Give it a " + (isPerson ? "name" : "title") + " first.", true); title.input.focus(); return; }
+      if (!sitePick.valid()) { toast("Give the new place a name first.", true); return; }
       shell.saveBtn.disabled = true;
+      absorbNew(sitePick, countryPick);
       if (item.added) {
         const entry = content.addedStories.find(a => a.id === item.id);
         if (entry) {
@@ -975,8 +1221,8 @@
           entry.photoUrl = photo.getUrl();
           entry.photoCaptionHtml = caption.getHtml();
           if (pillarSel) entry.pillar = pillarSel.get();
-          if (siteSel) entry.site = siteSel.get();
-          if (countryPick) entry.countries = countryPick.get();
+          entry.site = sitePick.get();
+          entry.countries = countryPick.get();
         }
       } else {
         // Write only fields the editor actually touched, and drop any that
@@ -984,17 +1230,22 @@
         const base = item.base;
         const baseValues = {
           title: base.title, dek: base.dek || "", bodyHtml: baseBodyHtml(base),
-          photoUrl: baseStoryPhotoUrl(base), photoCaptionHtml: baseStoryCaptionHtml(base)
+          photoUrl: baseStoryPhotoUrl(base), photoCaptionHtml: baseStoryCaptionHtml(base),
+          pillar: base.pillar, site: base.site, countries: base.countries || []
         };
         const values = {
           title: title.get(), dek: dek.get(), bodyHtml: body.getHtml(),
-          photoUrl: photo.getUrl(), photoCaptionHtml: caption.getHtml()
+          photoUrl: photo.getUrl(), photoCaptionHtml: caption.getHtml(),
+          pillar: pillarSel ? pillarSel.get() : base.pillar,
+          site: sitePick.get(), countries: countryPick.get()
         };
+        const same = (a, b) => Array.isArray(a) && Array.isArray(b)
+          ? a.length === b.length && a.every((v, i) => v === b[i]) : a === b;
         const override = Object.assign({}, content.stories[item.id]);
         for (const field of touched) {
           if (field === "hidden") {
             if (hidden) override.hidden = true; else delete override.hidden;
-          } else if (values[field] === baseValues[field]) {
+          } else if (same(values[field], baseValues[field])) {
             delete override[field];
           } else {
             override[field] = values[field];
@@ -1021,29 +1272,32 @@
     name.input.addEventListener("input", touch("name"));
     form.appendChild(name.el);
 
-    let extra = null;
-    if (item.added) {
-      const country = textField("Country / cuisine", item.country, { placeholder: "e.g. Ethiopia" });
-      const continent = selectField("Continent", CONTINENTS.map(c => [c, c]), item.continent || "Asia");
-      const kind = selectField("Kind", EAT_KINDS.map(k => [k, k]), EAT_KINDS.includes(item.kind) ? item.kind : "Restaurant");
-      const address = textField("Address", item.address, { placeholder: "123 Main St, Salt Lake City" });
-      const city = textField("City", item.city);
-      const county = selectField("County", eatCounties.map(c => [c, c]), item.county || eatCounties[0]);
-      [country, address, city].forEach(f => f.input.addEventListener("input", touch("extra")));
-      [continent, kind, county].forEach(f => f.input.addEventListener("change", touch("extra")));
-      const row1 = document.createElement("div"); row1.className = "row3";
-      row1.append(country.el, continent.el, kind.el);
-      const row2 = document.createElement("div"); row2.className = "row3";
-      row2.append(address.el, city.el, county.el);
-      form.append(row1, row2);
-      extra = { country, continent, kind, address, city, county };
-    } else {
-      const meta = document.createElement("p");
-      meta.className = "note";
-      meta.textContent = [eatMeta(item), item.address].filter(Boolean).join(" · ") +
-        " — cuisine, address, and place come from the World Table data and aren't edited here.";
-      form.appendChild(meta);
+    // Country / continent / kind / county / city / address: editable for
+    // every restaurant. County is free text (with suggestions) so a new
+    // county can be typed straight in.
+    const country = textField("Country / cuisine", item.country, { placeholder: "e.g. Ethiopia" });
+    const continent = selectField("Continent", CONTINENTS.map(c => [c, c]),
+      CONTINENTS.includes(item.continent) ? item.continent : "Asia");
+    const kind = selectField("Kind", EAT_KINDS.map(k => [k, k]),
+      EAT_KINDS.includes(item.kind) ? item.kind : "Restaurant");
+    const address = textField("Address", item.address, { placeholder: "123 Main St, Salt Lake City" });
+    const city = textField("City", item.city);
+    const county = textField("County", item.county, { placeholder: "e.g. Salt Lake County" });
+    county.input.setAttribute("list", "eat-county-suggestions");
+    if (!document.getElementById("eat-county-suggestions")) {
+      const dl = document.createElement("datalist");
+      dl.id = "eat-county-suggestions";
+      dl.innerHTML = eatCounties.map(c => '<option value="' + esc(c) + '">').join("");
+      document.body.appendChild(dl);
     }
+    [country, address, city, county].forEach(f => f.input.addEventListener("input", touch("extra")));
+    [continent, kind].forEach(f => f.input.addEventListener("change", touch("extra")));
+    const row1 = document.createElement("div"); row1.className = "row3";
+    row1.append(country.el, continent.el, kind.el);
+    const row2 = document.createElement("div"); row2.className = "row3";
+    row2.append(address.el, city.el, county.el);
+    form.append(row1, row2);
+    const extra = { country, continent, kind, address, city, county };
 
     const note = richField("Note", item.noteHtml, {
       placeholder: "What makes this place worth the trip?",
@@ -1122,30 +1376,39 @@
           entry.noteHtml = note.getHtml();
           entry.photoUrl = photo.getUrl();
           entry.photoCaptionHtml = caption.getHtml();
-          if (extra) {
-            entry.country = extra.country.get();
-            entry.countryGroup = extra.country.get();
-            entry.continent = extra.continent.get();
-            entry.kind = extra.kind.get();
-            entry.address = extra.address.get();
-            entry.city = extra.city.get();
-            entry.county = extra.county.get();
-          }
+          entry.country = extra.country.get();
+          entry.countryGroup = extra.country.get();
+          entry.continent = extra.continent.get();
+          entry.kind = extra.kind.get();
+          entry.address = extra.address.get();
+          entry.city = extra.city.get();
+          entry.county = extra.county.get();
         }
       } else {
         const base = item.base;
         const baseValues = {
           name: base.name, noteHtml: baseEatNoteHtml(base),
-          photoUrl: baseEatPhotoUrl(base), photoCaptionHtml: ""
+          photoUrl: baseEatPhotoUrl(base), photoCaptionHtml: "",
+          country: base.country || "", countryGroup: base.countryGroup || "",
+          continent: base.continent || "", kind: base.kind || "",
+          address: base.address || "", city: base.city || "", county: base.county || ""
         };
         const values = {
           name: name.get(), noteHtml: note.getHtml(),
-          photoUrl: photo.getUrl(), photoCaptionHtml: caption.getHtml()
+          photoUrl: photo.getUrl(), photoCaptionHtml: caption.getHtml(),
+          country: extra.country.get(), countryGroup: extra.country.get(),
+          continent: extra.continent.get(), kind: extra.kind.get(),
+          address: extra.address.get(), city: extra.city.get(), county: extra.county.get()
         };
         const override = Object.assign({}, content.eats[item.id]);
         for (const field of touched) {
           if (field === "hidden") {
             if (hidden) override.hidden = true; else delete override.hidden;
+          } else if (field === "extra") {
+            for (const f of ["country", "countryGroup", "continent", "kind", "address", "city", "county"]) {
+              if (values[f] === baseValues[f]) delete override[f];
+              else override[f] = values[f];
+            }
           } else if (values[field] === baseValues[field]) {
             delete override[field];
           } else {
@@ -1185,11 +1448,11 @@
       pillarSel = selectField("Topic", pillarOptions(false), "civic");
       row.appendChild(pillarSel.el);
     }
-    const siteSel = selectField("Utah place", siteOptions(), sites.length ? siteOptions()[0][0] : "");
-    row.appendChild(siteSel.el);
+    const sitePick = sitePicker(sites.length ? sites[0].id : "", () => {});
+    row.appendChild(sitePick.el);
     form.appendChild(row);
 
-    const countryPick = countryPicker([]);
+    const countryPick = countryPicker([], () => {});
     form.appendChild(countryPick.el);
 
     const body = richField("Body", "", {
@@ -1220,12 +1483,14 @@
     form.addEventListener("submit", async e => {
       e.preventDefault();
       if (!title.get()) { toast("Give it a " + (isPerson ? "name" : "title") + " first.", true); title.input.focus(); return; }
+      if (!sitePick.valid()) { toast("Give the new place a name first.", true); return; }
       submit.disabled = true;
+      absorbNew(sitePick, countryPick);
       const taken = new Set(mergedStories().map(s => s.id));
       const entry = {
         id: uniqueId(slugify(title.get()), taken),
         pillar: isPerson ? "people" : pillarSel.get(),
-        site: siteSel.get(),
+        site: sitePick.get(),
         countries: countryPick.get(),
         title: title.get(),
         dek: dek.get(),
@@ -1265,7 +1530,7 @@
 
     const address = textField("Address", "", { placeholder: "123 Main St, Salt Lake City" });
     const city = textField("City", "");
-    const county = selectField("County", eatCounties.map(c => [c, c]), eatCounties[0]);
+    const county = textField("County", eatCounties[0] || "", { placeholder: "e.g. Salt Lake County" });
     const row2 = document.createElement("div"); row2.className = "row3";
     row2.append(address.el, city.el, county.el);
     form.appendChild(row2);

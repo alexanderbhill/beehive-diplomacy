@@ -55,12 +55,29 @@
   <!-- ======================= App ======================= -->
   <section id="app-view" hidden>
     <nav class="tabs" role="tablist" aria-label="Admin sections">
+      <button type="button" role="tab" data-tab="inbox" aria-selected="false">Inbox <span class="tab-badge" id="inbox-badge" hidden></span></button>
       <button type="button" role="tab" data-tab="analytics" aria-selected="true">Analytics</button>
       <button type="button" role="tab" data-tab="featured" aria-selected="false">Featured</button>
       <button type="button" role="tab" data-tab="stories" aria-selected="false">Stories</button>
       <button type="button" role="tab" data-tab="people" aria-selected="false">People</button>
       <button type="button" role="tab" data-tab="restaurants" aria-selected="false">Restaurants</button>
     </nav>
+
+    <section class="panel" id="panel-inbox" role="tabpanel" aria-label="Inbox" hidden>
+      <div class="panel-head">
+        <h2>Inbox</h2>
+        <button type="button" class="ghost-btn" id="inbox-refresh">Refresh</button>
+      </div>
+      <p class="note">Fixes, errors, and ideas sent through the site forms, newest first.</p>
+      <div class="inbox-filters" role="group" aria-label="Filter submissions">
+        <button type="button" class="chip-btn" data-inbox-filter="" aria-pressed="true">All</button>
+        <button type="button" class="chip-btn" data-inbox-filter="error" aria-pressed="false">Errors</button>
+        <button type="button" class="chip-btn" data-inbox-filter="suggestion" aria-pressed="false">Ideas &amp; ties</button>
+        <label class="inbox-archived"><input type="checkbox" id="inbox-show-archived"> Show archived</label>
+      </div>
+      <p class="count" id="inbox-count"></p>
+      <div id="inbox-body"><p class="muted">Loading&hellip;</p></div>
+    </section>
 
     <section class="panel" id="panel-analytics" role="tabpanel" aria-label="Analytics">
       <div class="panel-head">

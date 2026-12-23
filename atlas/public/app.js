@@ -35,6 +35,25 @@
   })();
 
   const { pillars, sites, countries, timeline, threads } = BD;
+  // Admin-created places/countries join the built-in records (ids that
+  // collide with built-ins are ignored), so map pins, filters, drawer,
+  // search, and stats treat them like any other place/country.
+  const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
+  for (const s of (overrides && Array.isArray(overrides.sites) ? overrides.sites : [])) {
+    if (!s || typeof s.id !== "string" || sites.some(x => x.id === s.id) || !str0(s.name)) continue;
+    const lon = num(s.lon, -180, 180), lat = num(s.lat, -90, 90);
+    if (lon === null || lat === null) continue;
+    sites.push({ id: s.id, name: s.name, label: str0(s.label) || s.name,
+      place: str0(s.place) || str0(s.county) || "Utah", lon, lat });
+  }
+  for (const c of (overrides && Array.isArray(overrides.countries) ? overrides.countries : [])) {
+    if (!c || typeof c.id !== "string" || countries[c.id] || !str0(c.name)) continue;
+    const point = Array.isArray(c.point) && num(c.point[0], -180, 180) !== null && num(c.point[1], -90, 90) !== null
+      ? [c.point[0], c.point[1]] : null;
+    countries[c.id] = { name: c.name, flag: str0(c.flag) || "🌐", point,
+      summary: "", ties: [], sources: [] };
+  }
+  function str0(v) { return typeof v === "string" && v ? v : undefined; }
   const siteIds = new Set(sites.map(s => s.id));
   const str = v => typeof v === "string" && v ? v : undefined;
   let stories = [];
@@ -46,14 +65,17 @@
       if (o.hidden) continue;
       seen.add(s.id);
       stories.push({ ...s,
+        pillar: pillars[o.pillar] ? o.pillar : s.pillar,
+        site: siteIds.has(o.site) ? o.site : s.site,
+        countries: Array.isArray(o.countries) ? o.countries.filter(c => countries[c]) : s.countries,
         title: str(o.title) || s.title, dek: str(o.dek) || s.dek,
         _bodyHtml: str(o.bodyHtml), _photoUrl: str(o.photoUrl), _photoCaptionHtml: str(o.photoCaptionHtml) });
     }
     for (const a of (overrides && Array.isArray(overrides.addedStories) ? overrides.addedStories : [])) {
       if (!a || !str(a.id) || seen.has(a.id) || !pillars[a.pillar] || !siteIds.has(a.site)) continue;
-      if (!Array.isArray(a.countries) || a.countries.some(c => !countries[c])) continue;
       seen.add(a.id);
-      stories.push({ id: a.id, pillar: a.pillar, site: a.site, countries: a.countries.slice(),
+      stories.push({ id: a.id, pillar: a.pillar, site: a.site,
+        countries: Array.isArray(a.countries) ? a.countries.filter(c => countries[c]) : [],
         title: str(a.title) || "", dek: str(a.dek) || "", body: [], sources: [],
         _bodyHtml: str(a.bodyHtml), _photoUrl: str(a.photoUrl), _photoCaptionHtml: str(a.photoCaptionHtml) });
     }

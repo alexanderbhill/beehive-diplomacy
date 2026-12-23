@@ -44,6 +44,11 @@
       if (o.hidden) continue;
       seen.add(id);
       eats.push({ ...e, id, name: str(o.name) || e.name,
+        country: str(o.country) || e.country,
+        countryGroup: str(o.countryGroup) || str(o.country) || e.countryGroup,
+        continent: str(o.continent) || e.continent, kind: str(o.kind) || e.kind,
+        county: str(o.county) || e.county, city: str(o.city) || e.city,
+        address: str(o.address) || e.address,
         _noteHtml: str(o.noteHtml), _photoUrl: str(o.photoUrl), _photoCaptionHtml: str(o.photoCaptionHtml) });
     }
     for (const a of (overrides && Array.isArray(overrides.addedEats) ? overrides.addedEats : [])) {
