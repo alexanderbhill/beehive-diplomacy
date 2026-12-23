@@ -1,6 +1,6 @@
 # Beehive Diplomacy
 
-The people and places that tie Utah to the rest of the world, mapped place by place.
+How Utah’s capitol, campuses, congregations, bases, businesses, and communities connect the state to the world, mapped place by place. Most stories are about institutions; a smaller set profiles individual Utahns abroad.
 
 Every story lives on a map. Tap a hexagon in Utah to see its stories, with dotted rays pointing toward the countries it reaches. Switch to **The World** to start from a country instead: arcs draw back to Utah, and the panel lists every story and tie.
 
@@ -10,8 +10,10 @@ Every story lives on a map. Tap a hexagon in Utah to see its stories, with dotte
 
 - **Utah view**: hexagons sized by story count and colored by topic; one-tap topic chips that hide every other place; "Zoom to the Salt Lake Valley" and "Whole state"; on phones, a selection opens as a bottom sheet.
 - **World view**: countries shaded darker for more ties; networks (Five Eyes, Immigrant roots, Utahns abroad, Language reach, Nonprofit partners, Great Salt Lake), each with a clear "← All ties" way back.
-- **Menu**: a dropdown with every topic as an accordion of its stories, plus Get involved and the food map.
-- Below the map: **Stories** (accordions by topic; never filtered by the map), **People**, **Get involved**, a short note on how stories were chosen, and **Moments** (timeline) at the very bottom.
+- **Menu**: a dropdown with every topic as an accordion of its stories, plus the food map.
+- Below the map: **Stories** (accordions by topic; never filtered by the map), **People**, a short note on how stories were chosen, and **Moments** (timeline) at the very bottom.
+- **Featured stories**: one from each inhabited continent (North America, South America, Europe, Africa, Asia, and Oceania), labeled by continent, and integrated into the map panel’s “Choose a place on the map” start state with “Show on map” buttons.
+- **Terminology**: the *atlas* is the whole collection/site; the *map* is the interactive map (and the food map). Nav and headings follow that rule.
 - **Food map** at `/eat` ("Passport not required"): non-chain, internationally focused restaurants, markets, and cultural places across Utah, colored and filtered by continent.
 - **Suggestions and error reports**: a form posts to `/api/feedback`, which stores each note in the `beehive-diplomacy-feedback` KV namespace (Cloudflare dashboard → Storage & Databases → KV).
 - **Shareable links** with their own titles and previews: `/story/hill-afb`, `/country/morocco`, `/site/gsl`, `/world`.
@@ -21,7 +23,7 @@ Every story lives on a map. Tap a hexagon in Utah to see its stories, with dotte
 
 Content lives in `public/data/`:
 
-- `core.js`: `BD.pillars` (topics), `BD.sites` (places on the Utah map), `BD.countries` (keyed by ISO numeric code; places that aren't modern countries, like the Kingdom of Hawaiʻi, carry a `point`), `BD.threads`, `BD.timeline`, and `BD.getInvolved`.
+- `core.js`: `BD.pillars` (topics), `BD.sites` (places on the Utah map), `BD.countries` (keyed by ISO numeric code; places that aren't modern countries, like the Kingdom of Hawaiʻi, carry a `point`), `BD.threads`, and `BD.timeline`.
 - `stories-gov-trade-defense.js`, `stories-faith-edu.js`, `stories-heritage.js`, `stories-civic-people.js`: the stories, each with topic, site, countries, title, dek, body paragraphs, and sources. People also have `role` and `years`.
 - `eats.js`: the food map (`BD.eats` and `BD.eatSources`).
 
