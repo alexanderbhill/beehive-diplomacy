@@ -1,6 +1,63 @@
 /* Beehive Diplomacy — interactive map */
-(() => {
-  const { pillars, sites, countries, stories, timeline, threads } = BD;
+(async () => {
+  // ---------- Analytics beacon (no cookies; once per pageview + SPA opens) ----------
+  let lastTracked = "";
+  function track(path) {
+    if (!path || path === lastTracked) return;
+    lastTracked = path;
+    const payload = JSON.stringify({ path, referrer: document.referrer });
+    try {
+      if (navigator.sendBeacon && navigator.sendBeacon("/api/track", new Blob([payload], { type: "application/json" }))) return;
+      throw new Error("beacon unavailable");
+    } catch {
+      fetch("/api/track", { method: "POST", headers: { "content-type": "application/json" }, body: payload, keepalive: true }).catch(() => {});
+    }
+  }
+  // A hash deep link (#/story/… style routes are #story/…) counts as that page, not "/".
+  const initialPath = /^#(story|country|site)\//.test(location.hash) || location.hash === "#world"
+    ? "/" + location.hash.slice(1) : location.pathname;
+  if (document.readyState === "complete") track(initialPath);
+  else window.addEventListener("load", () => track(initialPath), { once: true });
+
+  // ---------- Admin overrides (GET /api/content; failure = render as built) ----------
+  // Fetched before first render, but never block the page for more than ~800ms.
+  const mapData = Promise.all([d3.json("/data/utah.json"), d3.json("/data/world-50m.json")]);
+  mapData.catch(() => {}); // real handler attaches below; avoid an unhandled rejection meanwhile
+  const overrides = await (async () => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 800);
+    try {
+      const r = await fetch("/api/content", { signal: ctl.signal });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && typeof j === "object" ? j : null;
+    } catch { return null; } finally { clearTimeout(timer); }
+  })();
+
+  const { pillars, sites, countries, timeline, threads } = BD;
+  const siteIds = new Set(sites.map(s => s.id));
+  const str = v => typeof v === "string" && v ? v : undefined;
+  let stories = [];
+  {
+    const ov = (overrides && overrides.stories) || {};
+    const seen = new Set();
+    for (const s of BD.stories) {
+      const o = ov[s.id] || {};
+      if (o.hidden) continue;
+      seen.add(s.id);
+      stories.push({ ...s,
+        title: str(o.title) || s.title, dek: str(o.dek) || s.dek,
+        _bodyHtml: str(o.bodyHtml), _photoUrl: str(o.photoUrl), _photoCaptionHtml: str(o.photoCaptionHtml) });
+    }
+    for (const a of (overrides && Array.isArray(overrides.addedStories) ? overrides.addedStories : [])) {
+      if (!a || !str(a.id) || seen.has(a.id) || !pillars[a.pillar] || !siteIds.has(a.site)) continue;
+      if (!Array.isArray(a.countries) || a.countries.some(c => !countries[c])) continue;
+      seen.add(a.id);
+      stories.push({ id: a.id, pillar: a.pillar, site: a.site, countries: a.countries.slice(),
+        title: str(a.title) || "", dek: str(a.dek) || "", body: [], sources: [],
+        _bodyHtml: str(a.bodyHtml), _photoUrl: str(a.photoUrl), _photoCaptionHtml: str(a.photoCaptionHtml) });
+    }
+  }
   const UTAH = [-111.9, 40.7];
   const {features,portraits} = EDITION_IMAGES;
   const SITE_TITLE = "Beehive Diplomacy — Utah in the World";
@@ -40,7 +97,7 @@
 
   // ---------- State ----------
   // pillar: "" means every topic; otherwise only that topic's places and countries show on the map.
-  const state = { mode: "utah", pillar: "", thread: "", selected: null, hover: null };
+  const state = { mode: "world", pillar: "", thread: "", selected: null, hover: null };
   let worldFeatures, utahGeo, countryCentroid = {}, pendingMap;
   const controls=document.querySelectorAll(".map-bar button,.mag button");
   controls.forEach(b=>b.disabled=true);
@@ -57,22 +114,44 @@
 
   // ---------- Header bits ----------
   // Featured stories, in Alexander's order. Title and dek come from the story itself.
-  const FEATURED = [
+  // An admin featured list (non-null) replaces these ids, in order, skipping
+  // hidden/missing stories; its kicker is derived from place + country names.
+  const DEFAULT_FEATURED = [
     ["asia-campus", "Salt Lake City · South Korea"],
     ["choir", "Temple Square · Russia"],
     ["morocco", "Draper · Morocco"],
     ["phalaropes", "Great Salt Lake · Argentina, Bolivia, and Chile"],
     ["pacific", "West Valley · Tonga"]
   ];
+  const kickerFor = st => {
+    const names = st.countries.filter(c => countries[c]).map(c => countries[c].name);
+    return siteById[st.site].place + (names.length ? " · " + names.join(", ") : "");
+  };
+  let FEATURED = DEFAULT_FEATURED.filter(([id]) => storyById[id]);
+  if (overrides && Array.isArray(overrides.featured)) {
+    const picked = [...new Set(overrides.featured)].filter(id => storyById[id])
+      .map(id => [id, kickerFor(storyById[id])]);
+    if (picked.length) FEATURED = picked;
+  }
+  // A story's picture: admin photoUrl wins over the built feature/portrait photo.
+  const thumb = st => st._photoUrl
+    ? `<img src="${esc(st._photoUrl)}" alt="" loading="lazy">`
+    : features[st.id] ? `<img src="/features/${features[st.id].file}" alt="" loading="lazy">` : "";
   function renderFeatures() {
-    $("#picks").innerHTML=FEATURED.map(([id,kicker])=>{const st=storyById[id],pic=features[id]?`<span class="picture"><img src="/features/${features[id].file}" alt="${esc(features[id].alt)}" loading="lazy"></span>`:"";
-      return `<article class="dispatch"><button class="dispatch-main${pic?"":" no-photo"}" data-story="${id}">${pic}<span class="dateline">${kicker}</span><strong>${esc(st.title)}</strong><span class="intro">${esc(st.dek)}</span></button><button class="dispatch-map" data-show-place="${st.site}">Show this place on the map ↓</button></article>`}).join("");
+    $("#picks").innerHTML=FEATURED.map(([id,kicker])=>{const st=storyById[id],img=thumb(st),pic=img?`<span class="picture">${img.replace('alt=""',`alt="${esc(features[id]?.alt||st.title)}"`)}</span>`:"";
+      return `<article class="dispatch"><button class="dispatch-main${pic?"":" no-photo"}" data-story="${id}">${pic}<span class="dateline">${esc(kicker)}</span><strong>${esc(st.title)}</strong><span class="intro">${esc(st.dek)}</span></button><button class="dispatch-map" data-show-place="${st.site}">Show this place on the map ↓</button></article>`}).join("");
     wire($("#picks"));
   }
   function photo(id){
+    const st=storyById[id];
+    if(st?._photoUrl){
+      const cap=st._photoCaptionHtml?`<figcaption>${st._photoCaptionHtml}</figcaption>`:"";
+      return `<figure class="story-photo${isPerson(st)?" portrait":""}"><img src="${esc(st._photoUrl)}" alt="${esc(st.title)}">${cap}</figure>`;
+    }
     const item=features[id]||portraits[id];
-    if(!item)return "";
-    return '<figure class="story-photo'+(features[id]?'':' portrait')+'"><img src="/'+(features[id]?'features':'portraits')+'/'+item.file+'" alt="'+esc(item.alt||item.name)+'"><figcaption><a target="_blank" rel="noopener" href="'+item.source+'">'+esc(item.credit)+'</a> · '+(item.licenseUrl?'<a href="'+item.licenseUrl+'" target="_blank" rel="noopener">'+esc(item.license)+'</a>':esc(item.license))+'</figcaption></figure>';
+    if(!item)return st?._photoCaptionHtml?`<figure class="story-photo"><figcaption>${st._photoCaptionHtml}</figcaption></figure>`:"";
+    const cap=st?._photoCaptionHtml||('<a target="_blank" rel="noopener" href="'+item.source+'">'+esc(item.credit)+'</a> · '+(item.licenseUrl?'<a href="'+item.licenseUrl+'" target="_blank" rel="noopener">'+esc(item.license)+'</a>':esc(item.license)));
+    return '<figure class="story-photo'+(features[id]?'':' portrait')+'"><img src="/'+(features[id]?'features':'portraits')+'/'+item.file+'" alt="'+esc(item.alt||item.name)+'"><figcaption>'+cap+'</figcaption></figure>';
   }
   function renderStats() {
     const rows=[
@@ -458,7 +537,7 @@
       <div class="eyebrow">Featured stories</div>
       <h3>Stories to start with</h3>
       <p class="panel-intro">Or tap a hexagon on the map. <b>Show on map</b> flies to a story's Utah place; the title opens the story.</p>
-      <div class="featured-mini">${FEATURED.map(([id,kicker])=>{const st=storyById[id];return `<div class="mini" style="--c:${pillars[st.pillar].color}"><button class="mini-main" data-story="${id}">${features[id]?`<img src="/features/${features[id].file}" alt="" loading="lazy">`:""}<span><small>${kicker}</small><strong>${esc(st.title)}</strong></span></button><button class="mini-map" data-show-place="${st.site}" aria-label="Show ${esc(siteById[st.site].name)} on the map">Show on map ↓</button></div>`}).join("")}</div>`);
+      <div class="featured-mini">${FEATURED.map(([id,kicker])=>{const st=storyById[id];return `<div class="mini" style="--c:${pillars[st.pillar].color}"><button class="mini-main" data-story="${id}">${thumb(st)}<span><small>${esc(kicker)}</small><strong>${esc(st.title)}</strong></span></button><button class="mini-map" data-show-place="${st.site}" aria-label="Show ${esc(siteById[st.site].name)} on the map">Show on map ↓</button></div>`}).join("")}</div>`);
       return;
     }
     const picks = state.pillar ? activeStories(stories) : [];
@@ -472,7 +551,7 @@
       <p>Choose a country on the map, or follow a network of connections back to Utah.</p>
       <div class="pill-list">${Object.entries(threads).map(([k, t]) => `<button class="pill" data-thread="${k}">${esc(t.name)}</button>`).join("")}</div>
       <h5>Featured stories</h5>
-      <div class="featured-mini">${FEATURED.map(([id,kicker])=>{const st=storyById[id];return `<div class="mini" style="--c:${pillars[st.pillar].color}"><button class="mini-main" data-story="${id}">${features[id]?`<img src="/features/${features[id].file}" alt="" loading="lazy">`:""}<span><small>${kicker}</small><strong>${esc(st.title)}</strong></span></button></div>`}).join("")}</div>`);
+      <div class="featured-mini">${FEATURED.map(([id,kicker])=>{const st=storyById[id];return `<div class="mini" style="--c:${pillars[st.pillar].color}"><button class="mini-main" data-story="${id}">${thumb(st)}<span><small>${esc(kicker)}</small><strong>${esc(st.title)}</strong></span></button></div>`}).join("")}</div>`);
   }
 
   function renderSelection() {
@@ -515,6 +594,7 @@
     if (type === "site") { markActive(); drawRays(siteById[id]); }
     else drawArcs([...new Set([...threadIds(), id])], id);
     setRoute(type === "site" ? `site/${id}` : `country/${countries[id].slug}`);
+    track(type === "site" ? `/site/${id}` : `/country/${countries[id].slug}`);
   }
   function clearSelection() {
     state.selected = null;
@@ -609,7 +689,7 @@
       <div class="meta">
         <button class="pill" data-site="${s.site}">⬢ ${esc(site.name)}, ${esc(site.place)}</button>
         ${s.countries.filter(c => countries[c]).map(c => `<button class="pill" data-country="${c}">${countries[c].flag} ${esc(countries[c].name)}</button>`).join("")}</div>
-      ${photo(id)}<div class="body">${s.body.map(t => `<p>${esc(t)}</p>`).join("")}</div>
+      ${photo(id)}<div class="body">${s._bodyHtml || s.body.map(t => `<p>${esc(t)}</p>`).join("")}</div>
       ${s.sources.length ? `<h5>Sources</h5><ol class="sources">${s.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a> <span class="host">${new URL(u).hostname.replace(/^www\./, "")}</span></li>`).join("")}</ol>` : ""}
       <div class="article-actions">
         <button class="ghost small" data-share>Share</button>
@@ -633,6 +713,7 @@
     document.body.classList.add("drawer-open");
     drawer.scrollTop = 0; drawer.focus();
     setRoute(`story/${id}`);
+    track(`/story/${id}`);
   }
   function closeStory(silent) {
     if (!drawer.classList.contains("open")) return;
@@ -654,14 +735,15 @@
   function renderPeople() {
     const order=["halvorsen","peterson","tueller","eubank","cannon","clark",...stories.map(s=>s.id)];
     $("#people").innerHTML = stories.filter(isPerson).sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)).map(s => {
-      return `<button class="person${portraits[s.id]?"":" no-photo"}" data-story="${s.id}">${portraits[s.id]?'<img loading="lazy" src="/portraits/'+portraits[s.id].file+'" alt="">':""}
+      const pic=s._photoUrl?`<img loading="lazy" src="${esc(s._photoUrl)}" alt="">`:portraits[s.id]?'<img loading="lazy" src="/portraits/'+portraits[s.id].file+'" alt="">':"";
+      return `<button class="person${pic?"":" no-photo"}" data-story="${s.id}">${pic}
         <span class="who"><strong>${esc(s.title)}</strong><small>${esc(s.role || "")}${s.years ? ` · ${esc(s.years)}` : ""}</small><span>${esc(s.dek)}</span></span></button>`;
     }).join("");
     wire($("#people"));
   }
   function renderTimeline() {
     const now = new Date().getFullYear();
-    $("#timeline").innerHTML = timeline.map(t => `<button class="moment${t.year > now ? " future" : ""}" style="--c:${pillarColor(storyById[t.story].pillar)}" data-story="${t.story}"><b>${t.year}</b><span>${esc(t.label)}</span></button>`).join("");
+    $("#timeline").innerHTML = timeline.filter(t => storyById[t.story]).map(t => `<button class="moment${t.year > now ? " future" : ""}" style="--c:${pillarColor(storyById[t.story].pillar)}" data-story="${t.story}"><b>${t.year}</b><span>${esc(t.label)}</span></button>`).join("");
     wire($("#timeline"));
   }
 
@@ -669,7 +751,7 @@
   const searchEl = $("#search"), input = $("#search-input"), results = $("#search-results");
   let items = [], cursor = 0;
   const index = [
-    ...stories.map(s => ({ kind: isPerson(s) ? "Person" : "Story", label: s.title, sub: isPerson(s) ? (s.role || "People") : pillars[s.pillar].short, title: s.title, mid: `${s.dek} ${s.role || ""}`, body: s.body.join(" "), go: () => openStory(s.id) })),
+    ...stories.map(s => ({ kind: isPerson(s) ? "Person" : "Story", label: s.title, sub: isPerson(s) ? (s.role || "People") : pillars[s.pillar].short, title: s.title, mid: `${s.dek} ${s.role || ""}`, body: s._bodyHtml ? s._bodyHtml.replace(/<[^>]*>/g, " ") : s.body.join(" "), go: () => openStory(s.id) })),
     ...sites.filter(s => storiesBySite.has(s.id)).map(s => ({ kind: "Place", label: s.name, sub: s.place, title: `${s.name} ${s.label || ""} ${s.place}`, mid: s.place, body: "", go: () => goSite(s.id) })),
     ...Object.values(countries).map(c => ({ kind: "Country", label: `${c.flag} ${c.name}`, sub: `${c.ties.length} ${c.ties.length === 1 ? "tie" : "ties"}`, title: c.name, mid: c.summary, body: c.ties.join(" "), go: () => goCountry(c.id) }))
   ];
@@ -809,6 +891,7 @@
       if(location.pathname!=="/" || location.hash!==dest)history.replaceState(null,"","/"+dest);
       document.title=SITE_TITLE;return;
     }
+    if (location.hash === "#utah") { setMode("utah"); scrollToMap(); document.title = titleFor(""); return; }
     let [type, id] = r.split("/");
     if (type === "country" && countries[id]) id = countries[id].slug;
     if (type === "story" && storyById[id]) { openStory(id); document.title = titleFor(r); return; }
@@ -821,6 +904,10 @@
     document.title = titleFor(currentRoute());
   }
   window.addEventListener("popstate", () => { if (!silent) route(); });
+  // Same-page footer links (#world / #utah / #story/…) only fire hashchange.
+  window.addEventListener("hashchange", () => {
+    if (!silent && (isAtlasRoute(location.hash) || location.hash === "#utah")) route();
+  });
 
   // ---------- Wiring ----------
   document.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
@@ -835,7 +922,7 @@
 
   // ---------- Load ----------
   renderFeatures(); renderStats(); renderChips(); renderMenu(); renderTopics(); renderPeople(); renderTimeline();
-  Promise.all([d3.json("/data/utah.json"), d3.json("/data/world-50m.json")]).then(([u, w]) => {
+  mapData.then(([u, w]) => {
     utahGeo = u;
     worldFeatures = topojson.feature(w, w.objects.countries).features;
     worldFeatures.forEach(f => { if (countries[f.id]) countryCentroid[f.id] = d3.geoCentroid(f); });
@@ -844,7 +931,9 @@
     countryCentroid["643"] = [60, 58];      // Russia, European-weighted
     countryCentroid["578"] = [9, 61];       // Norway without Svalbard
     countryCentroid["840"] = [-98, 39];
-    document.body.classList.add("mode-utah");
+    document.body.classList.toggle("mode-world", state.mode === "world");
+    document.body.classList.toggle("mode-utah", state.mode === "utah");
+    document.querySelectorAll(".modes button").forEach(b => b.setAttribute("aria-selected", b.dataset.mode === state.mode));
     render();
     setZoomState("all");
     controls.forEach(b=>b.disabled=false);

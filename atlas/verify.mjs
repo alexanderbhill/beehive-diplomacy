@@ -26,7 +26,7 @@ for(const page of Object.keys(routes)){
   assert.equal(html.match(/<meta property="og:title"/g).length,1);
   for(const hit of html.matchAll(/(?:src|href)="(\/[^"]+)"/g)){
     if(hit[1].startsWith('/#')||hit[1]==='/eat/'||hit[1]==='/')continue;
-    assert.ok(files.includes(hit[1]),hit[1]);
+    assert.ok(files.includes(hit[1].split('?')[0]),hit[1]);
   }
 }
 assert.equal((await test('/eat/')).status,200);
@@ -60,7 +60,7 @@ for(const [name,html] of [['index',indexHtml],['eat',eatHtml]]){
   assert.ok(html.includes('A project by Alexander Hill'),name+': project byline');
   assert.ok(!/utah-time|Mountain time/.test(html),name+': no clock');
   assert.ok(!/landmarks/.test(html),name+': no landmark skyline');
-  assert.ok(html.includes('src="/logo.webp"')&&html.includes('href="/favicon.png"')&&!html.includes('favicon.svg'),name+': bee-globe logo + png favicon');
+  assert.ok(html.includes('src="/logo.webp"')&&html.includes('href="/favicon.png?v=2"')&&!html.includes('favicon.svg'),name+': bee-globe logo + png favicon');
 }
 const featured=[...appJs.matchAll(/\["(asia-campus|choir|morocco|phalaropes|pacific)",/g)].map(m=>m[1]);
 assert.deepEqual(featured,['asia-campus','choir','morocco','phalaropes','pacific'],'five chosen featured stories in order');
@@ -76,6 +76,24 @@ assert.ok(!/id="theme"|bd-theme|data-theme/.test(indexHtml+eatHtml+appJs+eatJs),
 assert.ok(indexHtml.includes('Find a new corner of the world without a plane ticket.')&&!indexHtml.includes('Passport not required'),'home food tagline, no passport line');
 assert.ok(indexHtml.indexOf('id="supper"')<indexHtml.indexOf('id="moments"'),'through the years under food section');
 console.log('Revision checks passed: feedback host, five featured, World Table, removals, splash panorama, bee-globe logo.');
+
+// --- Round 3: world-default map, accordions, admin mode ---
+assert.ok(appJs.includes('mode: "world"')&&indexHtml.includes('class="mode-world"'),'world is default map');
+assert.ok(!/One kitchen per continent/.test(eatHtml+eatJs),'kitchen-per-continent line removed');
+assert.ok(eatJs.includes('aria-expanded'),'county/country accordions');
+assert.ok(appJs.includes('/api/content')&&eatJs.includes('/api/content'),'public overrides merge');
+assert.ok(appJs.includes('/api/track')&&eatJs.includes('/api/track'),'analytics beacon');
+for(const f of ['/admin.html','/admin.js','/admin.css'])assert.ok(files.includes(f),'admin asset '+f);
+{
+  const adminRes=await test('/admin',mock);
+  assert.equal(adminRes.status,200,'/admin serves');
+  assert.ok((await adminRes.text()).includes('admin.js'),'/admin loads admin.js');
+  const content=await (await test('/api/content',mock)).json();
+  assert.deepEqual(content,{featured:null,stories:{},eats:{},addedStories:[],addedEats:[]},'/api/content default without KV');
+  assert.equal((await test('/api/admin/me',mock)).status,401,'admin me unauthenticated');
+  assert.equal((await test('/api/admin/analytics',mock)).status,401,'analytics unauthenticated');
+}
+console.log('Round 3 checks passed: world default, accordions, admin route + APIs gated.');
 
 // --- New stories (102 total; #8 Somali and #9 Sundance skipped by editor) ---
 {

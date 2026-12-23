@@ -74,3 +74,22 @@ Topic and continent colors share one eight-hue set defined in
 
 Theme follows the operating system (`prefers-color-scheme`); there is no
 light/dark toggle and no stored preference.
+
+## Admin mode and analytics
+
+`/admin` is a password-protected editor (password held by the editor; only
+its SHA-256 hash is in `atlas/admin.mjs`). It can reorder featured stories,
+edit story/person/restaurant text with bold/italic/links, replace photos and
+captions, hide or add stories, people, and restaurants, and view analytics.
+Edits persist in the existing `FEEDBACK` KV namespace (`adm:content`,
+`adm:photo:<id>`) and apply live: public pages fetch `/api/content` and merge
+overrides over the built-in data, falling back to the built-in site if the
+API is unavailable. Uploaded photos are served from `/api/photo/<id>`.
+The admin has its own day/night toggle; the public site still follows the
+operating system. The map defaults to the World view; World Table county and
+country groups start collapsed as accordions.
+
+Analytics are privacy-light and first-party: a beacon records path, date,
+Cloudflare country/region/city, referrer host, and device class into daily
+KV aggregates (`an:day:<date>`). No cookies, no raw IP or user-agent stored;
+visitors are counted with a daily rotating hash. Data starts at deploy.

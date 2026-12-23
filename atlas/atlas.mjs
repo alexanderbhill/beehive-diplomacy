@@ -1,5 +1,6 @@
 // Cloudflare Workers ES module. The optional existing Worker keeps its other routes.
 import {files,routes} from './catalog.mjs';
+import {handleAdmin} from './admin.mjs';
 const assetNames=new Set(files);
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 // Hosts with the real feedback backend attached (entry-atlas.mjs passes
@@ -12,6 +13,12 @@ export function attachAtlas(existing) {
     ...existing,
     async fetch(request,env,ctx){
       const url=new URL(request.url);
+      // Admin/content/track/photo routes first; /api/feedback is NOT captured.
+      const p=url.pathname;
+      if(p==='/admin'||p==='/admin/'||p==='/api/content'||p==='/api/track'||p.startsWith('/api/photo/')||p.startsWith('/api/admin/')){
+        const adminResponse=await handleAdmin(request,env,url);
+        if(adminResponse)return adminResponse;
+      }
       const route=url.pathname.replace(/\/+$/,'')||'/';
       const content=Object.hasOwn(routes,route)?routes[route]:null;
       const reading=request.method==='GET'||request.method==='HEAD';

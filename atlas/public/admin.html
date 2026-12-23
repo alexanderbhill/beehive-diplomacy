@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin — Beehive Diplomacy</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>
+/* Admin-only theme: stored choice wins, otherwise follow the OS.
+   Runs before CSS paints so there is no flash of the wrong theme. */
+(function () {
+  var stored = null;
+  try { stored = localStorage.getItem("bd-admin-theme"); } catch (e) { /* private mode */ }
+  var theme = (stored === "light" || stored === "dark")
+    ? stored
+    : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme", theme);
+})();
+</script>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/" aria-label="Beehive Diplomacy home">
+    <img class="mark" src="/logo.webp" alt="" width="320" height="284">
+    <span>Beehive Diplomacy <em>Admin</em></span>
+  </a>
+  <div class="top-actions">
+    <a class="top-link" href="/" target="_blank" rel="noopener">View site</a>
+    <button type="button" class="ghost-btn" id="theme-toggle" aria-label="Toggle day and night theme"></button>
+    <button type="button" class="ghost-btn" id="logout-btn" hidden>Log out</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ======================= Login ======================= -->
+  <section id="login-view" class="login-view" aria-labelledby="login-title">
+    <form id="login-form" class="login-card" autocomplete="on">
+      <p class="overline">Beehive Diplomacy</p>
+      <h1 id="login-title">Editor&rsquo;s desk</h1>
+      <p class="login-note">Enter the admin password to edit stories, people, restaurants, and the featured list, and to see who has been reading.</p>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" id="login-password" name="password" autocomplete="current-password" required autofocus>
+      </label>
+      <p class="form-error" id="login-error" role="alert" hidden></p>
+      <button type="submit" class="primary-btn wide" id="login-submit">Log in</button>
+    </form>
+  </section>
+
+  <!-- ======================= App ======================= -->
+  <section id="app-view" hidden>
+    <nav class="tabs" role="tablist" aria-label="Admin sections">
+      <button type="button" role="tab" data-tab="analytics" aria-selected="true">Analytics</button>
+      <button type="button" role="tab" data-tab="featured" aria-selected="false">Featured</button>
+      <button type="button" role="tab" data-tab="stories" aria-selected="false">Stories</button>
+      <button type="button" role="tab" data-tab="people" aria-selected="false">People</button>
+      <button type="button" role="tab" data-tab="restaurants" aria-selected="false">Restaurants</button>
+    </nav>
+
+    <section class="panel" id="panel-analytics" role="tabpanel" aria-label="Analytics">
+      <div class="panel-head">
+        <h2>Analytics</h2>
+        <button type="button" class="ghost-btn" id="analytics-refresh">Refresh</button>
+      </div>
+      <p class="note">Analytics start when this deploys — no historical data.</p>
+      <div id="analytics-body"><p class="muted">Loading&hellip;</p></div>
+    </section>
+
+    <section class="panel" id="panel-featured" role="tabpanel" aria-label="Featured stories" hidden>
+      <div class="panel-head">
+        <h2>Featured stories</h2>
+        <div class="head-actions">
+          <button type="button" class="ghost-btn" id="featured-reset">Reset to default five</button>
+          <button type="button" class="primary-btn" id="featured-save" disabled>Save featured</button>
+        </div>
+      </div>
+      <p class="note">These stories lead the home page, in this order. <span id="featured-note"></span></p>
+      <ol class="featured-list" id="featured-list"></ol>
+      <div class="picker">
+        <h3>Add a story</h3>
+        <label class="field">
+          <span class="sr-only">Search stories to feature</span>
+          <input type="search" id="featured-search" placeholder="Search stories and people&hellip;" autocomplete="off">
+        </label>
+        <ul class="picker-results" id="featured-results"></ul>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-stories" role="tabpanel" aria-label="Stories" hidden>
+      <div class="panel-head">
+        <h2>Stories</h2>
+        <button type="button" class="primary-btn" data-add-toggle="stories">+ Add story</button>
+      </div>
+      <div id="add-stories" class="add-slot" hidden></div>
+      <label class="field search-field">
+        <span class="sr-only">Search stories</span>
+        <input type="search" id="stories-search" placeholder="Search stories by title, topic, place, or country&hellip;" autocomplete="off">
+      </label>
+      <p class="count" id="stories-count"></p>
+      <ul class="item-list" id="stories-list"></ul>
+    </section>
+
+    <section class="panel" id="panel-people" role="tabpanel" aria-label="People" hidden>
+      <div class="panel-head">
+        <h2>People</h2>
+        <button type="button" class="primary-btn" data-add-toggle="people">+ Add person</button>
+      </div>
+      <div id="add-people" class="add-slot" hidden></div>
+      <label class="field search-field">
+        <span class="sr-only">Search people</span>
+        <input type="search" id="people-search" placeholder="Search people by name, place, or country&hellip;" autocomplete="off">
+      </label>
+      <p class="count" id="people-count"></p>
+      <ul class="item-list" id="people-list"></ul>
+    </section>
+
+    <section class="panel" id="panel-restaurants" role="tabpanel" aria-label="Restaurants" hidden>
+      <div class="panel-head">
+        <h2>Restaurants</h2>
+        <button type="button" class="primary-btn" data-add-toggle="restaurants">+ Add restaurant</button>
+      </div>
+      <div id="add-restaurants" class="add-slot" hidden></div>
+      <label class="field search-field">
+        <span class="sr-only">Search restaurants</span>
+        <input type="search" id="restaurants-search" placeholder="Search by name, country, city, or kind&hellip;" autocomplete="off">
+      </label>
+      <p class="count" id="restaurants-count"></p>
+      <ul class="item-list" id="restaurants-list"></ul>
+    </section>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- Same base data the public pages load (index.html + eat/index.html).
+     edition.js / app.js / eat.js are public-page wiring and are NOT loaded here. -->
+<script src="/data/core.js"></script>
+<script src="/data/stories-gov-trade-defense.js"></script>
+<script src="/data/stories-faith-edu.js"></script>
+<script src="/data/stories-heritage.js"></script>
+<script src="/data/stories-civic-people.js"></script>
+<script src="/data/stories-world-table.js"></script>
+<script src="/data/eats.js"></script>
+<script src="/photos.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

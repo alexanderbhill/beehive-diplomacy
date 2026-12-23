@@ -1,0 +1,1357 @@
+/* Beehive Diplomacy — admin UI.
+ *
+ * Talks to the admin API:
+ *   POST /api/admin/login {password}        -> {ok, csrf} + session cookie
+ *   GET  /api/admin/me                      -> {ok, csrf} | 401
+ *   POST /api/admin/logout
+ *   GET  /api/content                       -> the whole editable overlay
+ *   PUT  /api/admin/content   (x-csrf)      -> saves the whole overlay
+ *   POST /api/admin/photo     (x-csrf, raw image bytes) -> {url}
+ *   GET  /api/admin/analytics?days=30       -> {days: [...]}
+ *
+ * Base content comes from the same data scripts the public site loads
+ * (BD.stories / BD.pillars / BD.sites / BD.countries / BD.eats and
+ * EDITION_IMAGES from photos.js). The overlay only stores differences:
+ * an override field is written only when it differs from the base value,
+ * so "Reset to original" is just deleting the override.
+ *
+ * EATS ID RULE (public merge must use the same): BD.eats entries have no id,
+ * so an eat's id is slugify(name) — lowercase, strip diacritics (NFD),
+ * every run of non [a-z0-9] becomes one "-", leading/trailing "-" trimmed.
+ * e.g. "Mahider Ethiopian Restaurant & Market" -> "mahider-ethiopian-restaurant-market".
+ * (Same slugify the public app.js uses for country slugs; current names
+ * produce no collisions.)
+ */
+(() => {
+  "use strict";
+
+  const $ = (s, root) => (root || document).querySelector(s);
+  const $$ = (s, root) => Array.from((root || document).querySelectorAll(s));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const slugify = s => String(s).toLowerCase().normalize("NFD")
+    .replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const fmt = n => Number(n || 0).toLocaleString("en-US");
+
+  const DEFAULT_FEATURED = ["asia-campus", "choir", "morocco", "phalaropes", "pacific"];
+  const EAT_KINDS = ["Restaurant", "Market", "Restaurant & market", "Bakery", "Deli", "Coffee"];
+  const CONTINENTS = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"];
+
+  /* ---------------- Base data ---------------- */
+  const BD = window.BD || {};
+  const pillars = BD.pillars || {};
+  const sites = BD.sites || [];
+  const countries = BD.countries || {};           // id -> {name, ...}
+  const baseStories = BD.stories || [];
+  const images = window.EDITION_IMAGES || { features: {}, portraits: {} };
+  const siteById = Object.fromEntries(sites.map(s => [s.id, s]));
+  const countryName = id => (countries[id] && countries[id].name) || id;
+
+  // Eats get their stable id from the slug rule documented above.
+  const baseEats = (BD.eats || []).map(e => Object.assign({}, e, { _id: slugify(e.name) }));
+  const eatCounties = [...new Set(baseEats.map(e => e.county).filter(Boolean))].sort();
+
+  function baseStoryPhotoUrl(story) {
+    if (images.features && images.features[story.id]) return "/features/" + images.features[story.id].file;
+    if (images.portraits && images.portraits[story.id]) return "/portraits/" + images.portraits[story.id].file;
+    return "";
+  }
+  function baseStoryCaptionHtml(story) {
+    const item = (images.features && images.features[story.id]) ||
+                 (images.portraits && images.portraits[story.id]);
+    if (!item) return "";
+    const credit = item.source
+      ? '<a href="' + esc(item.source) + '" target="_blank" rel="noopener">' + esc(item.credit) + "</a>"
+      : esc(item.credit);
+    const license = item.licenseUrl
+      ? '<a href="' + esc(item.licenseUrl) + '" target="_blank" rel="noopener">' + esc(item.license) + "</a>"
+      : esc(item.license);
+    return credit + " · " + license;
+  }
+  const baseBodyHtml = story => (story.body || []).map(p => "<p>" + esc(p) + "</p>").join("");
+  const baseEatPhotoUrl = eat => (eat.photo ? "/eats-photos/" + eat.photo + ".webp" : "");
+  const baseEatNoteHtml = eat => (eat.note ? "<p>" + esc(eat.note) + "</p>" : "");
+
+  /* ---------------- State ---------------- */
+  let csrf = null;
+  let content = null;          // the overlay object from /api/content
+  let eatCredits = {};         // /eats-photos/credits.json, for default captions
+  let featuredDraft = null;    // working copy in the Featured tab
+  const dirtyEditors = new Set();
+
+  function normalizeContent(raw) {
+    const c = raw && typeof raw === "object" ? raw : {};
+    return {
+      featured: Array.isArray(c.featured) ? c.featured.slice() : null,
+      stories: c.stories && typeof c.stories === "object" ? c.stories : {},
+      eats: c.eats && typeof c.eats === "object" ? c.eats : {},
+      addedStories: Array.isArray(c.addedStories) ? c.addedStories : [],
+      addedEats: Array.isArray(c.addedEats) ? c.addedEats : []
+    };
+  }
+
+  /* Merged views: base item + overlay (or an added item as-is). */
+  function mergedStories() {
+    const out = baseStories.map(s => {
+      const o = content.stories[s.id] || {};
+      return {
+        id: s.id, added: false, pillar: s.pillar, site: s.site, countries: s.countries || [],
+        title: o.title != null ? o.title : s.title,
+        dek: o.dek != null ? o.dek : (s.dek || ""),
+        bodyHtml: o.bodyHtml != null ? o.bodyHtml : baseBodyHtml(s),
+        photoUrl: o.photoUrl != null ? o.photoUrl : baseStoryPhotoUrl(s),
+        photoCaptionHtml: o.photoCaptionHtml != null ? o.photoCaptionHtml : baseStoryCaptionHtml(s),
+        hidden: !!o.hidden,
+        edited: Object.keys(o).length > 0,
+        base: s
+      };
+    });
+    for (const a of content.addedStories) {
+      out.push({
+        id: a.id, added: true, pillar: a.pillar || "civic", site: a.site || "",
+        countries: a.countries || [], title: a.title || "", dek: a.dek || "",
+        bodyHtml: a.bodyHtml || "", photoUrl: a.photoUrl || "",
+        photoCaptionHtml: a.photoCaptionHtml || "", hidden: false, edited: false, base: null
+      });
+    }
+    return out;
+  }
+  function mergedEats() {
+    const out = baseEats.map(e => {
+      const o = content.eats[e._id] || {};
+      return {
+        id: e._id, added: false,
+        name: o.name != null ? o.name : e.name,
+        noteHtml: o.noteHtml != null ? o.noteHtml : baseEatNoteHtml(e),
+        photoUrl: o.photoUrl != null ? o.photoUrl : baseEatPhotoUrl(e),
+        photoCaptionHtml: o.photoCaptionHtml != null ? o.photoCaptionHtml : "",
+        hidden: !!o.hidden, edited: Object.keys(o).length > 0,
+        country: e.country || "", countryGroup: e.countryGroup || "", continent: e.continent || "",
+        kind: e.kind || "", address: e.address || "", city: e.city || "", county: e.county || "",
+        base: e
+      };
+    });
+    for (const a of content.addedEats) {
+      out.push({
+        id: a.id, added: true, name: a.name || "", noteHtml: a.noteHtml || "",
+        photoUrl: a.photoUrl || "", photoCaptionHtml: a.photoCaptionHtml || "",
+        hidden: false, edited: false,
+        country: a.country || "", countryGroup: a.countryGroup || "", continent: a.continent || "",
+        kind: a.kind || "", address: a.address || "", city: a.city || "", county: a.county || "",
+        base: null
+      });
+    }
+    return out;
+  }
+  const storyMeta = s => [
+    pillars[s.pillar] ? pillars[s.pillar].name : s.pillar,
+    siteById[s.site] ? siteById[s.site].name : s.site,
+    (s.countries || []).map(countryName).join(", ")
+  ].filter(Boolean).join(" · ");
+  const eatMeta = e => [e.kind, e.country, [e.city, e.county].filter(Boolean).join(", ")]
+    .filter(Boolean).join(" · ");
+
+  /* ---------------- Toast ---------------- */
+  let toastTimer = null;
+  function toast(message, isError) {
+    const t = $("#toast");
+    t.textContent = message;
+    t.className = "toast" + (isError ? " error" : "");
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 6000 : 3600);
+  }
+
+  /* ---------------- API ---------------- */
+  async function api(path, options) {
+    const opts = Object.assign({ credentials: "same-origin" }, options || {});
+    opts.headers = Object.assign({}, opts.headers || {});
+    if (csrf && opts.method && opts.method !== "GET") opts.headers["x-csrf"] = csrf;
+    let res;
+    try {
+      res = await fetch(path, opts);
+    } catch (e) {
+      const err = new Error("Could not reach the server. Check your connection and try again.");
+      err.status = 0;
+      throw err;
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* empty / non-JSON body */ }
+    if (!res.ok) {
+      const err = new Error((data && (data.error || data.message)) || ("Request failed (" + res.status + ")."));
+      err.status = res.status;
+      err.retryAfter = res.headers.get("Retry-After");
+      throw err;
+    }
+    return data || {};
+  }
+
+  async function saveContent(successMessage) {
+    try {
+      await api("/api/admin/content", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(content)
+      });
+      toast(successMessage || "Saved.");
+      return true;
+    } catch (err) {
+      if (err.status === 401) { sessionExpired(); }
+      else toast("Save failed: " + err.message, true);
+      return false;
+    }
+  }
+
+  /* ---------------- Theme (admin only) ---------------- */
+  const themeBtn = $("#theme-toggle");
+  function paintThemeButton() {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    themeBtn.textContent = dark ? "☀ Day" : "☾ Night";
+    themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+  }
+  themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("bd-admin-theme", next); } catch (e) { /* ignore */ }
+    paintThemeButton();
+  });
+  if (window.matchMedia) {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
+      let stored = null;
+      try { stored = localStorage.getItem("bd-admin-theme"); } catch (err) { /* ignore */ }
+      if (stored !== "light" && stored !== "dark") {
+        document.documentElement.setAttribute("data-theme", e.matches ? "dark" : "light");
+        paintThemeButton();
+      }
+    });
+  }
+  paintThemeButton();
+
+  /* ---------------- Login / session ---------------- */
+  const loginView = $("#login-view"), appView = $("#app-view"), logoutBtn = $("#logout-btn");
+
+  function showLogin(message) {
+    appView.hidden = true;
+    logoutBtn.hidden = true;
+    loginView.hidden = false;
+    const err = $("#login-error");
+    if (message) { err.textContent = message; err.hidden = false; }
+    else err.hidden = true;
+    $("#login-password").focus();
+  }
+  function sessionExpired() {
+    csrf = null;
+    showLogin("Your session has expired. Log in again to keep editing.");
+  }
+
+  $("#login-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const btn = $("#login-submit"), err = $("#login-error");
+    err.hidden = true;
+    btn.disabled = true;
+    btn.textContent = "Logging in…";
+    try {
+      const data = await api("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: $("#login-password").value })
+      });
+      csrf = data.csrf || null;
+      $("#login-password").value = "";
+      await enterApp();
+    } catch (ex) {
+      let msg;
+      if (ex.status === 401) msg = "That password didn't work. Try again.";
+      else if (ex.status === 429) {
+        msg = "Too many attempts. Wait a few minutes before trying again" +
+          (ex.retryAfter ? " (about " + ex.retryAfter + " seconds)." : ".");
+      } else msg = ex.message;
+      err.textContent = msg;
+      err.hidden = false;
+      $("#login-password").select();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Log in";
+    }
+  });
+
+  logoutBtn.addEventListener("click", async () => {
+    try { await api("/api/admin/logout", { method: "POST" }); } catch (e) { /* still leave */ }
+    csrf = null;
+    content = null;
+    dirtyEditors.clear();
+    showLogin();
+    toast("Logged out.");
+  });
+
+  async function enterApp() {
+    loginView.hidden = true;
+    appView.hidden = false;
+    logoutBtn.hidden = false;
+    try {
+      content = normalizeContent(await api("/api/content"));
+    } catch (err) {
+      content = normalizeContent(null);
+      toast("Could not load saved edits: " + err.message, true);
+    }
+    featuredDraft = (content.featured || DEFAULT_FEATURED).slice();
+    renderFeatured();
+    renderList("stories");
+    renderList("people");
+    renderList("restaurants");
+    loadAnalytics();
+    // Default dish-photo captions, so the editor can show what the site prints.
+    fetch("/eats-photos/credits.json", { credentials: "same-origin" })
+      .then(r => (r.ok ? r.json() : {}))
+      .then(c => { eatCredits = c || {}; })
+      .catch(() => { /* captions just won't preview */ });
+    const tab = (location.hash || "").replace("#", "");
+    if (["analytics", "featured", "stories", "people", "restaurants"].includes(tab)) switchTab(tab);
+  }
+
+  /* ---------------- Tabs ---------------- */
+  function switchTab(name) {
+    $$(".tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"));
+    ["analytics", "featured", "stories", "people", "restaurants"].forEach(n => {
+      $("#panel-" + n).hidden = n !== name;
+    });
+    if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  }
+  $$(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+  window.addEventListener("beforeunload", e => {
+    if (dirtyEditors.size > 0 || featuredIsDirty()) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
+  /* ---------------- Analytics ---------------- */
+  async function loadAnalytics() {
+    const body = $("#analytics-body");
+    body.innerHTML = '<p class="muted">Loading…</p>';
+    let data;
+    try {
+      data = await api("/api/admin/analytics?days=30");
+    } catch (err) {
+      if (err.status === 401) { sessionExpired(); return; }
+      body.innerHTML = '<div class="empty-state">Analytics could not be loaded (' +
+        esc(err.message) + ').</div>';
+      return;
+    }
+    renderAnalytics(Array.isArray(data.days) ? data.days : []);
+  }
+  $("#analytics-refresh").addEventListener("click", loadAnalytics);
+
+  function renderAnalytics(days) {
+    const body = $("#analytics-body");
+    if (!days.length) {
+      body.innerHTML = '<div class="empty-state">No visits recorded yet. ' +
+        'Analytics start when this deploys — check back after the site has had some readers.</div>';
+      return;
+    }
+    const sum = (list, key) => list.reduce((a, d) => a + (Number(d[key]) || 0), 0);
+    const todayIso = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local
+    const today = days.find(d => d.date === todayIso) || { views: 0, visitors: 0 };
+    const last7 = days.slice(-7);
+
+    const cards = [
+      [fmt(sum(days, "views")), "Page views", "last " + days.length + " days"],
+      [fmt(sum(days, "visitors")), "Visitors", "last " + days.length + " days"],
+      [fmt(today.views), "Views today", fmt(today.visitors) + " visitors"],
+      [fmt(sum(last7, "views")), "Views, last 7 days", fmt(sum(last7, "visitors")) + " visitors"]
+    ].map(([num, lbl, sub]) =>
+      '<div class="stat-card"><div class="num">' + esc(num) + '</div>' +
+      '<div class="lbl">' + esc(lbl) + '</div><div class="sub">' + esc(sub) + "</div></div>"
+    ).join("");
+
+    const maxViews = Math.max(1, ...days.map(d => Number(d.views) || 0));
+    const bars = days.map(d => {
+      const v = Number(d.views) || 0;
+      const h = Math.max(2, Math.round((v / maxViews) * 100));
+      return '<div class="bar-wrap"><div class="bar" style="height:' + h + '%" title="' +
+        esc(d.date) + ": " + fmt(v) + " views, " + fmt(d.visitors) + ' visitors"></div></div>';
+    }).join("");
+    const labels = days.map((d, i) => {
+      const show = i === 0 || i === days.length - 1 || i % 5 === 0;
+      const short = String(d.date || "").slice(5).replace("-", "/");
+      return "<span>" + (show ? esc(short) : "") + "</span>";
+    }).join("");
+
+    const aggregate = key => {
+      const totals = {};
+      for (const d of days) {
+        const map = d[key] || {};
+        for (const [k, v] of Object.entries(map)) totals[k] = (totals[k] || 0) + (Number(v) || 0);
+      }
+      return Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    };
+    const topCard = (title, key, emptyText) => {
+      const rows = aggregate(key);
+      const max = rows.length ? rows[0][1] : 1;
+      const items = rows.length
+        ? rows.map(([k, v]) =>
+            '<li><div class="top-row"><span class="k" title="' + esc(k) + '">' + esc(k) +
+            '</span><span class="v">' + fmt(v) + '</span></div>' +
+            '<div class="meter"><i style="width:' + Math.max(3, Math.round((v / max) * 100)) + '%"></i></div></li>'
+          ).join("")
+        : '<li class="muted">' + esc(emptyText) + "</li>";
+      return '<div class="top-card"><h3>' + esc(title) + '</h3><ul class="top-list">' + items + "</ul></div>";
+    };
+
+    body.innerHTML =
+      '<div class="stat-grid">' + cards + "</div>" +
+      '<div class="chart-card"><h3>Views per day</h3>' +
+      '<div class="chart">' + bars + '</div><div class="chart-labels">' + labels + "</div></div>" +
+      '<div class="top-grid">' +
+        topCard("Top pages", "pages", "No page views yet.") +
+        topCard("Countries", "countries", "No country data yet.") +
+        topCard("Regions — where they're from", "regions", "No region data yet.") +
+        topCard("Cities — where they're from", "cities", "No city data yet.") +
+        topCard("Referrers", "referrers", "No referrers yet — mostly direct visits.") +
+        topCard("Devices", "devices", "No device data yet.") +
+      "</div>";
+  }
+
+  /* ---------------- Featured ---------------- */
+  const featuredSaved = () => (content && content.featured) || DEFAULT_FEATURED;
+  function featuredIsDirty() {
+    if (!content || !featuredDraft) return false;
+    const saved = featuredSaved();
+    return featuredDraft.length !== saved.length ||
+      featuredDraft.some((id, i) => id !== saved[i]);
+  }
+
+  function renderFeatured() {
+    const byId = Object.fromEntries(mergedStories().map(s => [s.id, s]));
+    $("#featured-note").textContent = content.featured
+      ? "You have a saved featured list."
+      : "Showing the default five until you save a change.";
+    const list = $("#featured-list");
+    list.innerHTML = "";
+    if (!featuredDraft.length) {
+      list.innerHTML = '<li class="empty-state">Nothing is featured right now. Add a story below.</li>';
+    }
+    featuredDraft.forEach((id, i) => {
+      const s = byId[id];
+      const li = document.createElement("li");
+      li.className = "item" + (s && s.hidden ? " is-hidden-item" : "");
+      li.innerHTML =
+        '<div class="item-row">' + thumbHtml(s) +
+        '<div class="item-main"><div class="item-title">' + esc(s ? s.title : id) +
+        (s && s.hidden ? '<span class="badges"><span class="badge red">Hidden</span></span>' : "") +
+        '</div><div class="item-meta">' + esc(s ? storyMeta(s) : "Story not found — it may have been deleted.") + "</div></div>" +
+        '<div class="item-actions">' +
+          '<button type="button" class="small-btn" data-move="-1" ' + (i === 0 ? "disabled" : "") + ' aria-label="Move up">↑ Up</button>' +
+          '<button type="button" class="small-btn" data-move="1" ' + (i === featuredDraft.length - 1 ? "disabled" : "") + ' aria-label="Move down">↓ Down</button>' +
+          '<button type="button" class="small-btn" data-remove aria-label="Remove from featured">Remove</button>' +
+        "</div></div>";
+      $$("[data-move]", li).forEach(b => b.addEventListener("click", () => {
+        const j = i + Number(b.dataset.move);
+        [featuredDraft[i], featuredDraft[j]] = [featuredDraft[j], featuredDraft[i]];
+        renderFeatured();
+      }));
+      $("[data-remove]", li).addEventListener("click", () => {
+        featuredDraft.splice(i, 1);
+        renderFeatured();
+      });
+      list.appendChild(li);
+    });
+    const saveBtn = $("#featured-save");
+    saveBtn.disabled = !featuredIsDirty();
+    saveBtn.classList.toggle("dirty", featuredIsDirty());
+    renderFeaturedPicker();
+  }
+
+  function renderFeaturedPicker() {
+    const q = ($("#featured-search").value || "").trim().toLowerCase();
+    const results = $("#featured-results");
+    results.innerHTML = "";
+    if (!q) {
+      results.innerHTML = '<li class="muted">Start typing to find a story or person to feature.</li>';
+      return;
+    }
+    const matches = mergedStories()
+      .filter(s => !featuredDraft.includes(s.id))
+      .filter(s => (s.title + " " + s.dek + " " + storyMeta(s)).toLowerCase().includes(q))
+      .slice(0, 20);
+    if (!matches.length) {
+      results.innerHTML = '<li class="muted">No matches (already-featured stories are left out).</li>';
+      return;
+    }
+    for (const s of matches) {
+      const li = document.createElement("li");
+      li.innerHTML = thumbHtml(s) +
+        '<div class="item-main"><div class="item-title">' + esc(s.title) +
+        (s.hidden ? '<span class="badges"><span class="badge red">Hidden</span></span>' : "") +
+        '</div><div class="item-meta">' + esc(storyMeta(s)) + "</div></div>" +
+        '<button type="button" class="small-btn">+ Feature</button>';
+      $("button", li).addEventListener("click", () => {
+        featuredDraft.push(s.id);
+        renderFeatured();
+      });
+      results.appendChild(li);
+    }
+  }
+  $("#featured-search").addEventListener("input", renderFeaturedPicker);
+  $("#featured-reset").addEventListener("click", () => {
+    featuredDraft = DEFAULT_FEATURED.slice();
+    renderFeatured();
+  });
+  $("#featured-save").addEventListener("click", async () => {
+    const btn = $("#featured-save");
+    btn.disabled = true;
+    const previous = content.featured;
+    content.featured = featuredDraft.slice();
+    const ok = await saveContent("Featured stories saved.");
+    if (!ok) content.featured = previous; // draft stays dirty so it can be retried
+    renderFeatured();
+  });
+
+  function thumbHtml(item) {
+    if (item && item.photoUrl) {
+      return '<img class="thumb" src="' + esc(item.photoUrl) + '" alt="" loading="lazy">';
+    }
+    const letter = item && (item.title || item.name) ? (item.title || item.name).trim().charAt(0).toUpperCase() : "·";
+    return '<span class="thumb-empty" aria-hidden="true">' + esc(letter) + "</span>";
+  }
+
+  /* ---------------- Rich text field ---------------- */
+  // Returns {el, getHtml, onChange}. Toolbar: Bold / Italic / Link / Unlink.
+  function richField(label, html, options) {
+    const opts = options || {};
+    const wrap = document.createElement("div");
+    wrap.className = "rich-wrap";
+    wrap.innerHTML =
+      '<span class="rich-label">' + esc(label) + "</span>" +
+      '<div class="rich-toolbar" role="toolbar" aria-label="' + esc(label) + ' formatting">' +
+        '<button type="button" data-cmd="bold" title="Bold"><b>B</b></button>' +
+        '<button type="button" data-cmd="italic" title="Italic"><i>I</i></button>' +
+        '<button type="button" data-cmd="link" title="Add a link to the selected text">Link</button>' +
+        '<button type="button" data-cmd="unlink" title="Remove link">Unlink</button>' +
+      "</div>" +
+      '<div class="rich' + (opts.tall ? " tall" : "") + '" contenteditable="true" role="textbox" aria-multiline="true" aria-label="' +
+        esc(label) + '" data-placeholder="' + esc(opts.placeholder || "") + '"></div>' +
+      (opts.hint ? '<div class="rich-hint">' + esc(opts.hint) + "</div>" : "");
+    const box = $(".rich", wrap);
+    box.innerHTML = html || "";
+    let changeHandler = null;
+    const notify = () => { if (changeHandler) changeHandler(); };
+    box.addEventListener("input", notify);
+    // Paste as plain text so stray formatting from other sites stays out.
+    box.addEventListener("paste", e => {
+      e.preventDefault();
+      const text = (e.clipboardData || window.clipboardData).getData("text/plain");
+      document.execCommand("insertText", false, text);
+      notify();
+    });
+    $$(".rich-toolbar button", wrap).forEach(btn => {
+      // Keep the selection alive when the toolbar is clicked.
+      btn.addEventListener("mousedown", e => e.preventDefault());
+      btn.addEventListener("click", () => {
+        box.focus();
+        const cmd = btn.dataset.cmd;
+        if (cmd === "bold" || cmd === "italic" || cmd === "unlink") {
+          document.execCommand(cmd, false, null);
+        } else if (cmd === "link") {
+          const sel = window.getSelection();
+          const selectedText = sel && !sel.isCollapsed ? sel.toString() : "";
+          const url = window.prompt("Link address (https://…):", "https://");
+          if (!url) return;
+          const trimmed = url.trim();
+          if (!/^(https?:\/\/|mailto:|\/)/i.test(trimmed)) {
+            toast("Links must start with https://, http://, mailto:, or /.", true);
+            return;
+          }
+          if (selectedText) {
+            document.execCommand("createLink", false, trimmed);
+          } else {
+            document.execCommand("insertHTML", false,
+              '<a href="' + esc(trimmed) + '">' + esc(trimmed) + "</a>");
+          }
+        }
+        notify();
+      });
+    });
+    return {
+      el: wrap,
+      getHtml() {
+        if (!box.textContent.trim()) return "";
+        return box.innerHTML.trim();
+      },
+      onChange(fn) { changeHandler = fn; }
+    };
+  }
+
+  /* ---------------- Photo field ---------------- */
+  // Downscales in the browser (max 1600px, JPEG 0.85), then POSTs raw bytes.
+  async function uploadPhoto(file) {
+    const bitmap = await createImageBitmap(file).catch(() => null);
+    let source = bitmap, width, height;
+    if (bitmap) { width = bitmap.width; height = bitmap.height; }
+    else {
+      source = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+      width = source.naturalWidth; height = source.naturalHeight;
+    }
+    const scale = Math.min(1, 1600 / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff"; // JPEG has no transparency
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("That image could not be processed.");
+    if (blob.size > 2.5 * 1024 * 1024) throw new Error("That image is still over 2.5 MB after resizing.");
+    const data = await api("/api/admin/photo", {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg" },
+      body: blob
+    });
+    if (!data.url) throw new Error("The server did not return a photo URL.");
+    return data.url;
+  }
+
+  // Returns {el, getUrl, onChange}. currentUrl may be "" (no photo).
+  function photoField(currentUrl) {
+    const wrap = document.createElement("div");
+    wrap.className = "rich-wrap";
+    let url = currentUrl || "";
+    let changeHandler = null;
+    wrap.innerHTML =
+      '<span class="rich-label">Photo</span>' +
+      '<div class="photo-box">' +
+        '<div class="photo-slot"></div>' +
+        '<div class="photo-controls">' +
+          '<label class="field"><span>Upload a new photo</span>' +
+          '<input type="file" accept="image/jpeg,image/png,image/webp,image/*"></label>' +
+          '<p class="hint">Large photos are resized to at most 1600px before uploading. ' +
+          'The new photo replaces the current one when you save.</p>' +
+          '<p class="upload-status" role="status"></p>' +
+        "</div>" +
+      "</div>";
+    const slot = $(".photo-slot", wrap);
+    const status = $(".upload-status", wrap);
+    function paint() {
+      slot.innerHTML = url
+        ? '<img class="photo-preview" src="' + esc(url) + '" alt="Current photo">'
+        : '<div class="photo-none">No photo — the story shows without one.</div>';
+    }
+    paint();
+    $("input[type=file]", wrap).addEventListener("change", async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      status.className = "upload-status";
+      status.textContent = "Resizing and uploading…";
+      try {
+        url = await uploadPhoto(file);
+        paint();
+        status.textContent = "Photo uploaded — remember to save.";
+        if (changeHandler) changeHandler();
+      } catch (err) {
+        if (err.status === 401) { sessionExpired(); return; }
+        status.className = "upload-status error";
+        status.textContent = "Upload failed: " + err.message;
+        toast("Photo upload failed: " + err.message, true);
+      } finally {
+        e.target.value = "";
+      }
+    });
+    return {
+      el: wrap,
+      getUrl: () => url,
+      onChange(fn) { changeHandler = fn; }
+    };
+  }
+
+  /* ---------------- Small form builders ---------------- */
+  function textField(label, value, options) {
+    const opts = options || {};
+    const wrap = document.createElement("label");
+    wrap.className = "field";
+    wrap.innerHTML = "<span>" + esc(label) + "</span>" +
+      '<input type="text" value="' + esc(value || "") + '"' +
+      (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : "") + ">" +
+      (opts.hint ? '<span class="hint">' + esc(opts.hint) + "</span>" : "");
+    const input = $("input", wrap);
+    return { el: wrap, input, get: () => input.value.trim() };
+  }
+
+  function selectField(label, options, value) {
+    // options: [[value, label], ...]
+    const wrap = document.createElement("label");
+    wrap.className = "field";
+    wrap.innerHTML = "<span>" + esc(label) + "</span><select>" +
+      options.map(([v, l]) =>
+        '<option value="' + esc(v) + '"' + (v === value ? " selected" : "") + ">" + esc(l) + "</option>"
+      ).join("") + "</select>";
+    const select = $("select", wrap);
+    return { el: wrap, input: select, get: () => select.value };
+  }
+
+  const pillarOptions = includePeople => Object.entries(pillars)
+    .filter(([id]) => includePeople || id !== "people")
+    .map(([id, p]) => [id, p.name]);
+  const siteOptions = () => sites.slice()
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(s => [s.id, s.name + (s.place ? " — " + s.place : "")]);
+
+  // Searchable checkbox list of countries (values are BD.countries ids).
+  function countryPicker(selectedIds) {
+    const selected = new Set(selectedIds || []);
+    const wrap = document.createElement("div");
+    wrap.className = "country-picker";
+    const entries = Object.entries(countries)
+      .map(([id, c]) => [id, c.name])
+      .sort((a, b) => a[1].localeCompare(b[1]));
+    wrap.innerHTML =
+      '<span class="rich-label">Countries</span>' +
+      '<input type="search" placeholder="Filter countries…" aria-label="Filter countries">' +
+      '<div class="country-list">' +
+      entries.map(([id, name]) =>
+        '<label data-name="' + esc(name.toLowerCase()) + '">' +
+        '<input type="checkbox" value="' + esc(id) + '"' + (selected.has(id) ? " checked" : "") + "> " +
+        esc(name) + "</label>"
+      ).join("") + "</div>";
+    const filter = $('input[type="search"]', wrap);
+    filter.addEventListener("input", () => {
+      const q = filter.value.trim().toLowerCase();
+      $$(".country-list label", wrap).forEach(l => {
+        l.style.display = !q || l.dataset.name.includes(q) ? "" : "none";
+      });
+    });
+    return {
+      el: wrap,
+      inputs: $$('input[type="checkbox"]', wrap),
+      get: () => $$('input[type="checkbox"]:checked', wrap).map(i => i.value)
+    };
+  }
+
+  function uniqueId(baseSlug, taken) {
+    let id = baseSlug || "untitled";
+    let n = 2;
+    while (taken.has(id)) id = baseSlug + "-" + (n++);
+    return id;
+  }
+
+  /* ---------------- Lists (stories / people / restaurants) ---------------- */
+  const SECTIONS = {
+    stories: {
+      items: () => mergedStories().filter(s => s.pillar !== "people"),
+      title: s => s.title, meta: storyMeta,
+      searchText: s => s.title + " " + s.dek + " " + storyMeta(s) + " " + s.id
+    },
+    people: {
+      items: () => mergedStories().filter(s => s.pillar === "people"),
+      title: s => s.title, meta: storyMeta,
+      searchText: s => s.title + " " + s.dek + " " + storyMeta(s) + " " + s.id
+    },
+    restaurants: {
+      items: () => mergedEats(),
+      title: e => e.name, meta: eatMeta,
+      searchText: e => e.name + " " + eatMeta(e) + " " + e.address + " " + e.id
+    }
+  };
+  let openEditorKey = null; // "stories:<id>" etc. — one editor open at a time
+
+  function badgesHtml(item) {
+    const b = [];
+    if (item.added) b.push('<span class="badge teal">Added</span>');
+    if (item.edited) b.push('<span class="badge">Edited</span>');
+    if (item.hidden) b.push('<span class="badge red">Hidden</span>');
+    return b.length ? '<span class="badges">' + b.join("") + "</span>" : "";
+  }
+
+  function renderList(section) {
+    const cfg = SECTIONS[section];
+    const q = ($("#" + section + "-search").value || "").trim().toLowerCase();
+    const all = cfg.items().sort((a, b) => cfg.title(a).localeCompare(cfg.title(b)));
+    const shown = q ? all.filter(i => cfg.searchText(i).toLowerCase().includes(q)) : all;
+    $("#" + section + "-count").textContent =
+      shown.length + " of " + all.length + " shown" +
+      (all.some(i => i.hidden) ? " · " + all.filter(i => i.hidden).length + " hidden" : "");
+    const list = $("#" + section + "-list");
+    list.innerHTML = "";
+    if (!shown.length) {
+      list.innerHTML = '<li class="empty-state">Nothing matches that search.</li>';
+      return;
+    }
+    for (const item of shown) {
+      const li = document.createElement("li");
+      li.className = "item" + (item.hidden ? " is-hidden-item" : "");
+      const key = section + ":" + item.id;
+      li.innerHTML =
+        '<div class="item-row">' + thumbHtml(item) +
+        '<div class="item-main"><div class="item-title">' + esc(cfg.title(item)) + badgesHtml(item) +
+        '</div><div class="item-meta">' + esc(cfg.meta(item)) + "</div></div>" +
+        '<div class="item-actions"><button type="button" class="small-btn">' +
+        (openEditorKey === key ? "Close" : "Edit") + "</button></div></div>";
+      $("button", li).addEventListener("click", () => {
+        if (openEditorKey === key) {
+          if (dirtyEditors.has(key) && !confirm("Discard unsaved changes to this item?")) return;
+          dirtyEditors.delete(key);
+          openEditorKey = null;
+        } else {
+          if (dirtyEditors.size && !confirm("Discard unsaved changes in the open editor?")) return;
+          dirtyEditors.clear();
+          openEditorKey = key;
+        }
+        renderList(section);
+      });
+      if (openEditorKey === key) {
+        li.appendChild(section === "restaurants"
+          ? eatEditor(item, section)
+          : storyEditor(item, section));
+      }
+      list.appendChild(li);
+    }
+  }
+  ["stories", "people", "restaurants"].forEach(section => {
+    $("#" + section + "-search").addEventListener("input", () => renderList(section));
+  });
+
+  /* Shared editor scaffolding: dirty tracking + save/close buttons. */
+  function editorShell(key, heading) {
+    const form = document.createElement("form");
+    form.className = "editor";
+    form.innerHTML = "<h3>" + esc(heading) + "</h3>";
+    const actions = document.createElement("div");
+    actions.className = "editor-actions";
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "primary-btn";
+    saveBtn.textContent = "Save changes";
+    saveBtn.disabled = true;
+    const dirtyNote = document.createElement("span");
+    dirtyNote.className = "dirty-note";
+    dirtyNote.hidden = true;
+    dirtyNote.textContent = "Unsaved changes";
+    const spacer = document.createElement("span");
+    spacer.className = "spacer";
+    actions.append(saveBtn, dirtyNote, spacer);
+    let dirty = false;
+    return {
+      form, actions, saveBtn,
+      markDirty() {
+        dirty = true;
+        dirtyEditors.add(key);
+        saveBtn.disabled = false;
+        saveBtn.classList.add("dirty");
+        dirtyNote.hidden = false;
+      },
+      isDirty: () => dirty,
+      finish(section) {
+        dirtyEditors.delete(key);
+        openEditorKey = null;
+        renderList(section);
+        renderFeatured();
+      }
+    };
+  }
+
+  /* ---------------- Story / person editor ---------------- */
+  function storyEditor(item, section) {
+    const key = section + ":" + item.id;
+    const isPerson = item.pillar === "people";
+    const shell = editorShell(key, (item.added ? "Edit added " : "Edit ") + (isPerson ? "person" : "story"));
+    const form = shell.form;
+    const touched = new Set();
+    const touch = field => () => { touched.add(field); shell.markDirty(); };
+
+    const title = textField(isPerson ? "Name" : "Title", item.title);
+    const dek = textField("Dek (the one-line summary)", item.dek);
+    title.input.addEventListener("input", touch("title"));
+    dek.input.addEventListener("input", touch("dek"));
+    form.append(title.el, dek.el);
+
+    // Topic / place / countries: editable for added items; base items keep
+    // the map wiring from the data files, shown here for reference.
+    let pillarSel = null, siteSel = null, countryPick = null;
+    if (item.added) {
+      const row = document.createElement("div");
+      row.className = "row2";
+      if (isPerson) {
+        const fixed = textField("Topic", "People");
+        fixed.input.disabled = true;
+        row.appendChild(fixed.el);
+      } else {
+        pillarSel = selectField("Topic", pillarOptions(false), item.pillar);
+        pillarSel.input.addEventListener("change", touch("pillar"));
+        row.appendChild(pillarSel.el);
+      }
+      siteSel = selectField("Utah place", siteOptions(), item.site);
+      siteSel.input.addEventListener("change", touch("site"));
+      row.appendChild(siteSel.el);
+      form.appendChild(row);
+      countryPick = countryPicker(item.countries);
+      countryPick.inputs.forEach(i => i.addEventListener("change", touch("countries")));
+      form.appendChild(countryPick.el);
+    } else {
+      const meta = document.createElement("p");
+      meta.className = "note";
+      meta.textContent = storyMeta(item) + " — topic, place, and countries come from the atlas data and aren't edited here.";
+      form.appendChild(meta);
+    }
+
+    const body = richField("Body", item.bodyHtml, {
+      tall: true, placeholder: "Write the story…",
+      hint: "Blank line between paragraphs. Select text, then Bold, Italic, or Link."
+    });
+    body.onChange(touch("bodyHtml"));
+    form.appendChild(body.el);
+
+    const photo = photoField(item.photoUrl);
+    photo.onChange(touch("photoUrl"));
+    form.appendChild(photo.el);
+
+    const caption = richField("Photo caption", item.photoCaptionHtml, {
+      placeholder: "Caption and photo credit…",
+      hint: item.photoUrl ? "" : "Shown under the photo once one is uploaded."
+    });
+    caption.onChange(touch("photoCaptionHtml"));
+    form.appendChild(caption.el);
+
+    // Hide / restore (base items) and delete / reset.
+    let hidden = item.hidden;
+    if (!item.added) {
+      const hideBtn = document.createElement("button");
+      hideBtn.type = "button";
+      hideBtn.className = hidden ? "ghost-btn" : "danger-btn";
+      hideBtn.textContent = hidden ? "Restore (show on site)" : "Hide from site";
+      hideBtn.addEventListener("click", () => {
+        hidden = !hidden;
+        hideBtn.textContent = hidden ? "Restore (show on site)" : "Hide from site";
+        hideBtn.className = hidden ? "ghost-btn" : "danger-btn";
+        touch("hidden")();
+      });
+      shell.actions.appendChild(hideBtn);
+
+      if (item.edited) {
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "ghost-btn";
+        resetBtn.textContent = "Reset to original";
+        resetBtn.addEventListener("click", async () => {
+          if (!confirm("Throw away all edits to “" + item.title + "” and restore the original?")) return;
+          delete content.stories[item.id];
+          if (await saveContent("Restored the original.")) shell.finish(section);
+          else renderList(section);
+        });
+        shell.actions.appendChild(resetBtn);
+      }
+    } else {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "danger-btn";
+      delBtn.textContent = "Delete permanently";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm("Delete “" + item.title + "” for good? This cannot be undone.")) return;
+        content.addedStories = content.addedStories.filter(a => a.id !== item.id);
+        if (content.featured) content.featured = content.featured.filter(id => id !== item.id);
+        if (featuredDraft) featuredDraft = featuredDraft.filter(id => id !== item.id);
+        if (await saveContent("Deleted.")) shell.finish(section);
+        else renderList(section);
+      });
+      shell.actions.appendChild(delBtn);
+    }
+    form.appendChild(shell.actions);
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!title.get()) { toast("Give it a " + (isPerson ? "name" : "title") + " first.", true); title.input.focus(); return; }
+      shell.saveBtn.disabled = true;
+      if (item.added) {
+        const entry = content.addedStories.find(a => a.id === item.id);
+        if (entry) {
+          entry.title = title.get();
+          entry.dek = dek.get();
+          entry.bodyHtml = body.getHtml();
+          entry.photoUrl = photo.getUrl();
+          entry.photoCaptionHtml = caption.getHtml();
+          if (pillarSel) entry.pillar = pillarSel.get();
+          if (siteSel) entry.site = siteSel.get();
+          if (countryPick) entry.countries = countryPick.get();
+        }
+      } else {
+        // Write only fields the editor actually touched, and drop any that
+        // are back to the base value — the overlay stays a pure diff.
+        const base = item.base;
+        const baseValues = {
+          title: base.title, dek: base.dek || "", bodyHtml: baseBodyHtml(base),
+          photoUrl: baseStoryPhotoUrl(base), photoCaptionHtml: baseStoryCaptionHtml(base)
+        };
+        const values = {
+          title: title.get(), dek: dek.get(), bodyHtml: body.getHtml(),
+          photoUrl: photo.getUrl(), photoCaptionHtml: caption.getHtml()
+        };
+        const override = Object.assign({}, content.stories[item.id]);
+        for (const field of touched) {
+          if (field === "hidden") {
+            if (hidden) override.hidden = true; else delete override.hidden;
+          } else if (values[field] === baseValues[field]) {
+            delete override[field];
+          } else {
+            override[field] = values[field];
+          }
+        }
+        if (Object.keys(override).length) content.stories[item.id] = override;
+        else delete content.stories[item.id];
+      }
+      if (await saveContent("Saved “" + title.get() + "”.")) shell.finish(section);
+      else { shell.saveBtn.disabled = false; }
+    });
+    return form;
+  }
+
+  /* ---------------- Restaurant editor ---------------- */
+  function eatEditor(item, section) {
+    const key = section + ":" + item.id;
+    const shell = editorShell(key, item.added ? "Edit added restaurant" : "Edit restaurant");
+    const form = shell.form;
+    const touched = new Set();
+    const touch = field => () => { touched.add(field); shell.markDirty(); };
+
+    const name = textField("Name", item.name);
+    name.input.addEventListener("input", touch("name"));
+    form.appendChild(name.el);
+
+    let extra = null;
+    if (item.added) {
+      const country = textField("Country / cuisine", item.country, { placeholder: "e.g. Ethiopia" });
+      const continent = selectField("Continent", CONTINENTS.map(c => [c, c]), item.continent || "Asia");
+      const kind = selectField("Kind", EAT_KINDS.map(k => [k, k]), EAT_KINDS.includes(item.kind) ? item.kind : "Restaurant");
+      const address = textField("Address", item.address, { placeholder: "123 Main St, Salt Lake City" });
+      const city = textField("City", item.city);
+      const county = selectField("County", eatCounties.map(c => [c, c]), item.county || eatCounties[0]);
+      [country, address, city].forEach(f => f.input.addEventListener("input", touch("extra")));
+      [continent, kind, county].forEach(f => f.input.addEventListener("change", touch("extra")));
+      const row1 = document.createElement("div"); row1.className = "row3";
+      row1.append(country.el, continent.el, kind.el);
+      const row2 = document.createElement("div"); row2.className = "row3";
+      row2.append(address.el, city.el, county.el);
+      form.append(row1, row2);
+      extra = { country, continent, kind, address, city, county };
+    } else {
+      const meta = document.createElement("p");
+      meta.className = "note";
+      meta.textContent = [eatMeta(item), item.address].filter(Boolean).join(" · ") +
+        " — cuisine, address, and place come from the World Table data and aren't edited here.";
+      form.appendChild(meta);
+    }
+
+    const note = richField("Note", item.noteHtml, {
+      placeholder: "What makes this place worth the trip?",
+      hint: "Select text, then Bold, Italic, or Link."
+    });
+    note.onChange(touch("noteHtml"));
+    form.appendChild(note.el);
+
+    const photo = photoField(item.photoUrl);
+    photo.onChange(touch("photoUrl"));
+    form.appendChild(photo.el);
+
+    // Base eats get a generated dish caption on the site; an empty caption
+    // field here means "keep the generated one".
+    const dish = item.base && item.base.photo && eatCredits[item.base.photo]
+      ? eatCredits[item.base.photo].dish : null;
+    const caption = richField("Photo caption", item.photoCaptionHtml, {
+      placeholder: dish ? "Leave empty for the site's caption." : "Caption and photo credit…",
+      hint: dish && !item.photoCaptionHtml
+        ? "Site currently prints: “Shown: " + dish + " — a classic of the cuisine, not this kitchen's plate.” Type here to replace it."
+        : ""
+    });
+    caption.onChange(touch("photoCaptionHtml"));
+    form.appendChild(caption.el);
+
+    let hidden = item.hidden;
+    if (!item.added) {
+      const hideBtn = document.createElement("button");
+      hideBtn.type = "button";
+      hideBtn.className = hidden ? "ghost-btn" : "danger-btn";
+      hideBtn.textContent = hidden ? "Restore (show on site)" : "Hide from site";
+      hideBtn.addEventListener("click", () => {
+        hidden = !hidden;
+        hideBtn.textContent = hidden ? "Restore (show on site)" : "Hide from site";
+        hideBtn.className = hidden ? "ghost-btn" : "danger-btn";
+        touch("hidden")();
+      });
+      shell.actions.appendChild(hideBtn);
+
+      if (item.edited) {
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "ghost-btn";
+        resetBtn.textContent = "Reset to original";
+        resetBtn.addEventListener("click", async () => {
+          if (!confirm("Throw away all edits to “" + item.name + "” and restore the original?")) return;
+          delete content.eats[item.id];
+          if (await saveContent("Restored the original.")) shell.finish(section);
+          else renderList(section);
+        });
+        shell.actions.appendChild(resetBtn);
+      }
+    } else {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "danger-btn";
+      delBtn.textContent = "Delete permanently";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm("Delete “" + item.name + "” for good? This cannot be undone.")) return;
+        content.addedEats = content.addedEats.filter(a => a.id !== item.id);
+        if (await saveContent("Deleted.")) shell.finish(section);
+        else renderList(section);
+      });
+      shell.actions.appendChild(delBtn);
+    }
+    form.appendChild(shell.actions);
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!name.get()) { toast("Give the place a name first.", true); name.input.focus(); return; }
+      shell.saveBtn.disabled = true;
+      if (item.added) {
+        const entry = content.addedEats.find(a => a.id === item.id);
+        if (entry) {
+          entry.name = name.get();
+          entry.noteHtml = note.getHtml();
+          entry.photoUrl = photo.getUrl();
+          entry.photoCaptionHtml = caption.getHtml();
+          if (extra) {
+            entry.country = extra.country.get();
+            entry.countryGroup = extra.country.get();
+            entry.continent = extra.continent.get();
+            entry.kind = extra.kind.get();
+            entry.address = extra.address.get();
+            entry.city = extra.city.get();
+            entry.county = extra.county.get();
+          }
+        }
+      } else {
+        const base = item.base;
+        const baseValues = {
+          name: base.name, noteHtml: baseEatNoteHtml(base),
+          photoUrl: baseEatPhotoUrl(base), photoCaptionHtml: ""
+        };
+        const values = {
+          name: name.get(), noteHtml: note.getHtml(),
+          photoUrl: photo.getUrl(), photoCaptionHtml: caption.getHtml()
+        };
+        const override = Object.assign({}, content.eats[item.id]);
+        for (const field of touched) {
+          if (field === "hidden") {
+            if (hidden) override.hidden = true; else delete override.hidden;
+          } else if (values[field] === baseValues[field]) {
+            delete override[field];
+          } else {
+            override[field] = values[field];
+          }
+        }
+        if (Object.keys(override).length) content.eats[item.id] = override;
+        else delete content.eats[item.id];
+      }
+      if (await saveContent("Saved “" + name.get() + "”.")) shell.finish(section);
+      else { shell.saveBtn.disabled = false; }
+    });
+    return form;
+  }
+
+  /* ---------------- Add forms ---------------- */
+  function addStoryForm(section) {
+    const isPerson = section === "people";
+    const form = document.createElement("form");
+    form.className = "add-card";
+    form.innerHTML = "<h3>" + (isPerson ? "Add a person" : "Add a story") + "</h3>";
+
+    const title = textField(isPerson ? "Name" : "Title", "", {
+      placeholder: isPerson ? "e.g. Jane Doe" : "e.g. The Night Train to …"
+    });
+    const dek = textField("Dek (the one-line summary)", "");
+    form.append(title.el, dek.el);
+
+    const row = document.createElement("div");
+    row.className = "row2";
+    let pillarSel = null;
+    if (isPerson) {
+      const fixed = textField("Topic", "People");
+      fixed.input.disabled = true;
+      row.appendChild(fixed.el);
+    } else {
+      pillarSel = selectField("Topic", pillarOptions(false), "civic");
+      row.appendChild(pillarSel.el);
+    }
+    const siteSel = selectField("Utah place", siteOptions(), sites.length ? siteOptions()[0][0] : "");
+    row.appendChild(siteSel.el);
+    form.appendChild(row);
+
+    const countryPick = countryPicker([]);
+    form.appendChild(countryPick.el);
+
+    const body = richField("Body", "", {
+      tall: true, placeholder: "Write the story…",
+      hint: "Blank line between paragraphs. Select text, then Bold, Italic, or Link."
+    });
+    form.appendChild(body.el);
+
+    const photo = photoField("");
+    form.appendChild(photo.el);
+    const caption = richField("Photo caption", "", { placeholder: "Caption and photo credit…" });
+    form.appendChild(caption.el);
+
+    const actions = document.createElement("div");
+    actions.className = "editor-actions";
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "primary-btn";
+    submit.textContent = isPerson ? "Add person" : "Add story";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "ghost-btn";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => { $("#add-" + section).hidden = true; });
+    actions.append(submit, cancel);
+    form.appendChild(actions);
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!title.get()) { toast("Give it a " + (isPerson ? "name" : "title") + " first.", true); title.input.focus(); return; }
+      submit.disabled = true;
+      const taken = new Set(mergedStories().map(s => s.id));
+      const entry = {
+        id: uniqueId(slugify(title.get()), taken),
+        pillar: isPerson ? "people" : pillarSel.get(),
+        site: siteSel.get(),
+        countries: countryPick.get(),
+        title: title.get(),
+        dek: dek.get(),
+        bodyHtml: body.getHtml(),
+        photoUrl: photo.getUrl(),
+        photoCaptionHtml: caption.getHtml()
+      };
+      content.addedStories.push(entry);
+      if (await saveContent("Added “" + entry.title + "”.")) {
+        $("#add-" + section).hidden = true;
+        $("#add-" + section).innerHTML = "";
+        renderList(section);
+        renderFeatured();
+      } else {
+        content.addedStories = content.addedStories.filter(a => a.id !== entry.id);
+        submit.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  function addEatForm() {
+    const section = "restaurants";
+    const form = document.createElement("form");
+    form.className = "add-card";
+    form.innerHTML = "<h3>Add a restaurant</h3>";
+
+    const name = textField("Name", "", { placeholder: "e.g. Mahider Ethiopian Restaurant & Market" });
+    form.appendChild(name.el);
+
+    const country = textField("Country / cuisine", "", { placeholder: "e.g. Ethiopia" });
+    const continent = selectField("Continent", CONTINENTS.map(c => [c, c]), "Asia");
+    const kind = selectField("Kind", EAT_KINDS.map(k => [k, k]), "Restaurant");
+    const row1 = document.createElement("div"); row1.className = "row3";
+    row1.append(country.el, continent.el, kind.el);
+    form.appendChild(row1);
+
+    const address = textField("Address", "", { placeholder: "123 Main St, Salt Lake City" });
+    const city = textField("City", "");
+    const county = selectField("County", eatCounties.map(c => [c, c]), eatCounties[0]);
+    const row2 = document.createElement("div"); row2.className = "row3";
+    row2.append(address.el, city.el, county.el);
+    form.appendChild(row2);
+
+    const note = richField("Note", "", {
+      placeholder: "What makes this place worth the trip?",
+      hint: "Select text, then Bold, Italic, or Link."
+    });
+    form.appendChild(note.el);
+
+    const photo = photoField("");
+    form.appendChild(photo.el);
+    const caption = richField("Photo caption", "", { placeholder: "Caption and photo credit…" });
+    form.appendChild(caption.el);
+
+    const actions = document.createElement("div");
+    actions.className = "editor-actions";
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "primary-btn";
+    submit.textContent = "Add restaurant";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "ghost-btn";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => { $("#add-" + section).hidden = true; });
+    actions.append(submit, cancel);
+    form.appendChild(actions);
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!name.get()) { toast("Give the place a name first.", true); name.input.focus(); return; }
+      submit.disabled = true;
+      const taken = new Set(mergedEats().map(x => x.id));
+      const entry = {
+        id: uniqueId(slugify(name.get()), taken),
+        name: name.get(),
+        country: country.get(),
+        countryGroup: country.get(), // grouping label defaults to the country
+        continent: continent.get(),
+        kind: kind.get(),
+        address: address.get(),
+        city: city.get(),
+        county: county.get(),
+        noteHtml: note.getHtml(),
+        photoUrl: photo.getUrl(),
+        photoCaptionHtml: caption.getHtml()
+      };
+      content.addedEats.push(entry);
+      if (await saveContent("Added “" + entry.name + "”.")) {
+        $("#add-" + section).hidden = true;
+        $("#add-" + section).innerHTML = "";
+        renderList(section);
+      } else {
+        content.addedEats = content.addedEats.filter(a => a.id !== entry.id);
+        submit.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  $$("[data-add-toggle]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const section = btn.dataset.addToggle;
+      const slot = $("#add-" + section);
+      if (!slot.hidden) { slot.hidden = true; return; }
+      slot.innerHTML = "";
+      slot.appendChild(section === "restaurants" ? addEatForm() : addStoryForm(section));
+      slot.hidden = false;
+      const first = $("input", slot);
+      if (first) first.focus();
+    });
+  });
+
+  /* ---------------- Boot ---------------- */
+  (async () => {
+    try {
+      const me = await api("/api/admin/me");
+      if (me && me.ok) {
+        csrf = me.csrf || null;
+        await enterApp();
+        return;
+      }
+    } catch (e) {
+      /* 401 (not logged in) or API not deployed yet — show the login form. */
+    }
+    showLogin();
+  })();
+})();

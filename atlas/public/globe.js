@@ -7,7 +7,7 @@
   const {sin,cos,PI,sqrt,abs,hypot,round,max,min}=Math, D=PI/180;
   const slc=[-111.89,40.76], prefers=matchMedia('(prefers-reduced-motion: reduce)');
   let drag,lon=-87,lat=25,time=0,width,r,origin,dpr,visible=true,paused=prefers.matches,auto=true,hot=null,frame=0,stamp=0;
-  const paths=[
+  let paths=[
     [137.97,36.24,'sister-cities','Matsumoto, Japan',.35],
     [-175.2,-21.1,'pacific','Tonga',.31],
     [13.4,52.5,'halvorsen','Berlin, Germany',.37],
@@ -24,6 +24,12 @@
       return [sin(a)*cos(b)*k,sin(b)*k,cos(a)*cos(b)*k];
     })};
   });
+  // Admin-hidden stories lose their arc too (best-effort; failure keeps all arcs).
+  fetch('/api/content').then(r=>r.ok?r.json():null).then(c=>{
+    if(!c||!c.stories)return;
+    const kept=paths.filter(p=>!(c.stories[p.story]&&c.stories[p.story].hidden));
+    if(kept.length&&kept.length<paths.length){paths=kept;paths.forEach((p,i)=>p.i=i);routeIndex=0;hot=null;}
+  }).catch(()=>{});
   // The sphere is ray-cast from an orthographic camera. Texture and arcs share a pose.
   function gpu(){
     const gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:false,powerPreference:'low-power'});

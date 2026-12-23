@@ -1,8 +1,63 @@
 /* Beehive Diplomacy — The World Table (a directory, not a map) */
-(() => {
-  const { eats, eatSources } = BD;
+(async () => {
+  // ---------- Analytics beacon (no cookies; once per pageview) ----------
+  (() => {
+    const payload = JSON.stringify({ path: location.pathname, referrer: document.referrer });
+    const send = () => {
+      try {
+        if (navigator.sendBeacon && navigator.sendBeacon("/api/track", new Blob([payload], { type: "application/json" }))) return;
+        throw new Error("beacon unavailable");
+      } catch {
+        fetch("/api/track", { method: "POST", headers: { "content-type": "application/json" }, body: payload, keepalive: true }).catch(() => {});
+      }
+    };
+    if (document.readyState === "complete") send();
+    else window.addEventListener("load", send, { once: true });
+  })();
+
+  // ---------- Admin overrides (GET /api/content; failure = render as built) ----------
+  // Fetched before first render, but never block the page for more than ~800ms.
+  const creditsData = fetch("/eats-photos/credits.json").then(r => r.json()).catch(() => ({}));
+  const overrides = await (async () => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 800);
+    try {
+      const r = await fetch("/api/content", { signal: ctl.signal });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && typeof j === "object" ? j : null;
+    } catch { return null; } finally { clearTimeout(timer); }
+  })();
+
+  const { eatSources } = BD;
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // Eat id rule: the eat's own id field if present, else slug of its name.
+  const eatId = e => e.id || String(e.name || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const str = v => typeof v === "string" && v ? v : undefined;
+  let eats = [];
+  {
+    const ov = (overrides && overrides.eats) || {};
+    const seen = new Set();
+    for (const e of BD.eats) {
+      const id = eatId(e), o = ov[id] || {};
+      if (o.hidden) continue;
+      seen.add(id);
+      eats.push({ ...e, id, name: str(o.name) || e.name,
+        _noteHtml: str(o.noteHtml), _photoUrl: str(o.photoUrl), _photoCaptionHtml: str(o.photoCaptionHtml) });
+    }
+    for (const a of (overrides && Array.isArray(overrides.addedEats) ? overrides.addedEats : [])) {
+      if (!a || !str(a.name) || !str(a.county)) continue;
+      const id = eatId(a);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      eats.push({ id, name: a.name, country: str(a.country) || str(a.countryGroup) || "",
+        countryGroup: str(a.countryGroup) || str(a.country) || "", continent: str(a.continent) || "",
+        kind: str(a.kind) || "", address: str(a.address) || "", city: str(a.city) || "",
+        county: a.county, note: "", photo: "", src: "",
+        _noteHtml: str(a.noteHtml), _photoUrl: str(a.photoUrl), _photoCaptionHtml: str(a.photoCaptionHtml) });
+    }
+  }
   const CONT = {
     "Africa": "#D9603F", "Asia": "#D9708C", "Europe": "#4F96D8",
     "North America": "#D49A1E", "South America": "#4FA83A", "Oceania": "#2E9C94"
@@ -36,14 +91,18 @@
   function card(e, heading) {
     const dish = dishOf(e);
     const [srcTitle, srcUrl] = eatSources[e.src] || [];
-    return `<article class="wt-card" style="--c:${CONT[e.continent]}">
-      ${e.photo ? `<figure><img loading="lazy" src="/eats-photos/${e.photo}.webp" alt="${esc(dish ? dish + ", a classic of the cuisine" : "A classic dish of this cuisine")}">
-        <figcaption>Shown: ${esc(dish || "a classic dish")} &mdash; a classic of the cuisine, not this kitchen&rsquo;s plate.</figcaption></figure>` : ""}
+    const photo = e._photoUrl
+      ? `<figure><img loading="lazy" src="${esc(e._photoUrl)}" alt="${esc(e.name)}">${e._photoCaptionHtml ? `<figcaption>${e._photoCaptionHtml}</figcaption>` : ""}</figure>`
+      : e.photo ? `<figure><img loading="lazy" src="/eats-photos/${e.photo}.webp" alt="${esc(dish ? dish + ", a classic of the cuisine" : "A classic dish of this cuisine")}">
+        <figcaption>${e._photoCaptionHtml || `Shown: ${esc(dish || "a classic dish")} &mdash; a classic of the cuisine, not this kitchen&rsquo;s plate.`}</figcaption></figure>`
+      : e._photoCaptionHtml ? `<figure><figcaption>${e._photoCaptionHtml}</figcaption></figure>` : "";
+    return `<article class="wt-card" style="--c:${CONT[e.continent] || "#945112"}">
+      ${photo}
       <div class="wt-card-body">
-        <div class="eyebrow">${esc(e.country)} · ${esc(e.kind)}</div>
+        <div class="eyebrow">${esc([e.country, e.kind].filter(Boolean).join(" · "))}</div>
         <${heading}><a href="${directions(e)}" target="_blank" rel="noopener">${esc(e.name)}</a></${heading}>
-        <p>${esc(e.note)}</p>
-        <p class="addr">${esc(e.address)} · ${esc(e.county)}</p>
+        ${e._noteHtml ? `<div class="wt-note">${e._noteHtml}</div>` : e.note ? `<p>${esc(e.note)}</p>` : ""}
+        <p class="addr">${esc([e.address, e.county].filter(Boolean).join(" · "))}</p>
         <div class="wt-links"><a href="${directions(e)}" target="_blank" rel="noopener">Directions</a>
         ${srcUrl ? `<a href="${srcUrl}" target="_blank" rel="noopener" title="${esc(srcTitle)}">Source</a>` : ""}</div>
       </div></article>`;
@@ -54,7 +113,7 @@
   function renderPicks() {
     const seen = new Set(), picks = [];
     for (const name of PICKS) {
-      const e = eats.find(x => x.name === name);
+      const e = eats.find(x => x.id === eatId({ name }));
       if (e && !seen.has(e.continent)) { seen.add(e.continent); picks.push(e); }
     }
     $("#wt-picks").innerHTML = picks.map(e =>
@@ -78,7 +137,7 @@
   };
   function matches(e, q) {
     if (!q) return true;
-    const hay = clean([e.name, e.country, e.countryGroup, e.continent, e.city, e.county, e.kind, e.note, dishOf(e) || ""].join(" "));
+    const hay = clean([e.name, e.country, e.countryGroup, e.continent, e.city, e.county, e.kind, e.note, e._noteHtml ? e._noteHtml.replace(/<[^>]*>/g, " ") : "", dishOf(e) || ""].join(" "));
     return q.split(/\s+/).filter(Boolean).every(term =>
       hay.includes(term) || (SYNONYMS[term] || []).some(x => hay.includes(clean(x))));
   }
@@ -86,7 +145,10 @@
   // ---------- Directory ----------
   function groups(list) {
     if (state.sort === "county") {
-      return COUNTY_ORDER.filter(c => list.some(e => e.county === c)).map(c => {
+      const present = [...new Set(list.map(e => e.county))];
+      const order = COUNTY_ORDER.filter(c => present.includes(c))
+        .concat(present.filter(c => !COUNTY_ORDER.includes(c)).sort((a, b) => a.localeCompare(b)));
+      return order.map(c => {
         const rows = list.filter(e => e.county === c).sort((a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
         return { title: c, sub: [...new Set(rows.map(e => e.city))].join(" · "), rows };
       });
@@ -97,6 +159,12 @@
         [...new Set(rows.map(e => e.city))].join(", "), rows };
     });
   }
+  // Directory groups are collapsed accordions (county and country alike).
+  // While a search/continent filter is active, groups with matches auto-expand;
+  // a group the reader closes mid-filter stays closed until the filter clears.
+  const openGroups = new Set(), closedWhileFiltering = new Set();
+  let wasFiltering = false;
+  const groupKey = g => state.sort + ":" + g.title;
   function render() {
     const q = clean(state.q.trim());
     const list = eats.filter(e => (!state.cont || e.continent === state.cont) && matches(e, q));
@@ -105,13 +173,33 @@
       ? `Showing <b>${list.length}</b> of ${eats.length} places${state.cont ? ` from ${esc(state.cont)}` : ""}${q ? ` matching &ldquo;${esc(state.q.trim())}&rdquo;` : ""}.<button type="button" id="wt-clear">Clear filters</button>`
       : `${eats.length} places, sorted by ${state.sort === "county" ? "county" : "the country each kitchen represents"}.`;
     $("#wt-clear")?.addEventListener("click", () => { setCont(""); setQuery(""); });
-    $("#eat-list").innerHTML = list.length ? groups(list).map(g => `
+    if (wasFiltering && !filtering) closedWhileFiltering.clear();
+    wasFiltering = !!filtering;
+    $("#eat-list").innerHTML = list.length ? groups(list).map(g => {
+      const key = groupKey(g);
+      const open = filtering ? !closedWhileFiltering.has(key) : openGroups.has(key);
+      const panelId = "wt-panel-" + key.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      return `
       <section class="wt-group" aria-label="${esc(g.title)}">
-        <div class="wt-group-head"><h3>${esc(g.title)}</h3><span class="wt-group-sub">${esc(g.sub)}</span>
-        <span class="wt-group-count">${g.rows.length}</span></div>
-        <div class="wt-grid">${g.rows.map(e => card(e, "h4")).join("")}</div>
-      </section>`).join("")
+        <h3 class="wt-group-head"><button type="button" class="wt-group-toggle" data-group="${esc(key)}"
+          aria-expanded="${open}" aria-controls="${panelId}">
+          <span class="wt-group-title">${esc(g.title)}</span><span class="wt-group-sub">${esc(g.sub)}</span>
+          <span class="wt-group-count">${g.rows.length}</span><span class="wt-group-chev" aria-hidden="true"></span>
+        </button></h3>
+        <div class="wt-grid" id="${panelId}" role="region" aria-label="${esc(g.title)} places"${open ? "" : " hidden"}>${g.rows.map(e => card(e, "h4")).join("")}</div>
+      </section>`;
+    }).join("")
       : `<p class="wt-empty">No places match yet. Try a craving above, a country, or a city like Provo or Ogden.</p>`;
+    document.querySelectorAll(".wt-group-toggle").forEach(b => {
+      b.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); b.click(); } });
+      b.addEventListener("click", () => {
+        const key = b.dataset.group, open = b.getAttribute("aria-expanded") === "true";
+        if (filtering) { if (open) closedWhileFiltering.add(key); else closedWhileFiltering.delete(key); }
+        else if (open) openGroups.delete(key); else openGroups.add(key);
+        b.setAttribute("aria-expanded", String(!open));
+        document.getElementById(b.getAttribute("aria-controls")).hidden = open;
+      });
+    });
     document.querySelectorAll("#sort-seg button").forEach(b =>
       b.setAttribute("aria-pressed", b.dataset.sort === state.sort));
     document.querySelectorAll("#cont-chips .chip").forEach(b =>
@@ -182,7 +270,6 @@
     dialog.showModal();
   });
 
-  // Render once captions are known; fall back to generic captions if the fetch fails.
-  fetch("/eats-photos/credits.json").then(r => r.json()).then(c => { credits = c; })
-    .catch(() => {}).finally(() => { renderPicks(); setQuery(state.q); });
+  renderPicks(); setQuery(state.q);
+  creditsData.then(c => { credits = c || {}; renderPicks(); render(); });
 })();
