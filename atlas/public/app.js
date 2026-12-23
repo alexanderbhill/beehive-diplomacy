@@ -1,6 +1,6 @@
 /* Beehive Diplomacy — interactive map */
 (() => {
-  const { pillars, sites, countries, stories, timeline, getInvolved, threads } = BD;
+  const { pillars, sites, countries, stories, timeline, threads } = BD;
   const UTAH = [-111.9, 40.7];
   const {features,portraits} = EDITION_IMAGES;
   const SITE_TITLE = "Beehive Diplomacy — Utah in the World";
@@ -56,27 +56,33 @@
   };
 
   // ---------- Header bits ----------
+  // One featured story from each inhabited continent represented in the atlas.
+  const FEATURED = [
+    ["North America","utah-compact","Utah State Capitol · Mexico","Five sentences on the Capitol steps","In 2010 Utah’s leaders chose a different answer on immigration, and signed it on the Capitol grounds."],
+    ["South America","microlending","Provo · Peru","The professor who sent students to lend","A BYU professor turned microcredit into a Utah export, one small loan at a time."],
+    ["Europe","choir","Temple Square · Russia","The night at the Bolshoi","In June 1991 a volunteer choir from Salt Lake sang in Moscow, and a government changed its mind."],
+    ["Africa","morocco","Draper · Morocco","A field clinic in rural Morocco","Utah medics and Moroccan doctors pitch their tents side by side each spring."],
+    ["Asia","sister-cities","Salt Lake City · Japan","A friendship that began in Matsumoto","Student visits and volunteer hosts have kept Salt Lake’s first sister-city exchange going for more than six decades."],
+    ["Oceania","pacific","West Valley · Tonga","The Tongan capital of America","One in four Tongan Americans lives in Utah."]
+  ];
   function renderFeatures() {
-    const picks = [
-      ["halvorsen","Garland · Germany","The pilot who dropped candy over Berlin","Gail Halvorsen had two sticks of gum and a promise to keep to the children at the airport fence."],
-      ["sister-cities","Salt Lake City · Japan","A friendship that began in Matsumoto","Student visits and volunteer hosts have kept Salt Lake’s first sister-city exchange going for more than six decades."],
-      ["morocco","Draper · Morocco","A field clinic in rural Morocco","Utah medics and Moroccan doctors pitch their tents side by side each spring."],
-      ["topaz","Delta · Japan","A childhood behind barbed wire","At Topaz, a Boy Scout band greeted Japanese American families arriving at the Utah incarceration camp."],
-      ["brine-shrimp","Great Salt Lake · Thailand","A harvest on the winter lake","Shrimp farmers in Asia have a stake in the water level of the Great Salt Lake."],
-      ["golden-spike","Promontory · China","Ten miles of track in one day","The Chinese workers who built the Central Pacific line were barely mentioned at the railroad’s centennial."]
-    ];
-    $("#picks").innerHTML=picks.map(([id,kicker,title,body])=>`<button class="dispatch" data-story="${id}"><span class="picture"><img src="/features/${features[id].file}" alt="${esc(features[id].alt)}" loading="lazy"></span><span class="dateline">${kicker}</span><strong>${title}</strong><span class="intro">${body}</span></button>`).join("");
+    $("#picks").innerHTML=FEATURED.map(([continent,id,kicker,title,body])=>`<article class="dispatch" data-continent="${continent}"><button class="dispatch-main" data-story="${id}"><span class="picture"><img src="/features/${features[id].file}" alt="${esc(features[id].alt)}" loading="lazy"></span><span class="dateline"><span class="continent-tag">${continent}</span> ${kicker}</span><strong>${title}</strong><span class="intro">${body}</span></button><button class="dispatch-map" data-show-place="${storyById[id].site}">Show this place on the map ↓</button></article>`).join("");
     wire($("#picks"));
   }
   function photo(id){
-    const item=features[id]||portraits[id]; if(!item)return "";
+    const item=features[id]||portraits[id];
+    if(!item){const st=storyById[id],site=siteById[st.site];
+      const lands=st.countries.filter(c=>countries[c]).map(c=>countries[c].name).join(" · ");
+      return `<figure class="story-photo plate" aria-hidden="true"><div class="plate-art" style="--c:${pillars[st.pillar].color}"><span class="plate-hex"></span><span class="plate-route"></span><span class="plate-site">${esc(site.name)}</span><span class="plate-lands">${esc(lands||site.place)}</span></div></figure>`;}
     return '<figure class="story-photo'+(features[id]?'':' portrait')+'"><img src="/'+(features[id]?'features':'portraits')+'/'+item.file+'" alt="'+esc(item.alt||item.name)+'"><figcaption><a target="_blank" rel="noopener" href="'+item.source+'">'+esc(item.credit)+'</a> · '+(item.licenseUrl?'<a href="'+item.licenseUrl+'" target="_blank" rel="noopener">'+esc(item.license)+'</a>':esc(item.license))+'</figcaption></figure>';
   }
   function renderStats() {
-    $("#stats").innerHTML = [
-      [stories.filter(s => !isPerson(s)).length, "stories"], [stories.filter(isPerson).length, "people"],
+    const rows=[
+      [stories.filter(s => !isPerson(s)).length, "institution stories"], [stories.filter(isPerson).length, "people profiles"],
       [sites.filter(s => storiesBySite.has(s.id)).length, "places in Utah"], [Object.keys(countries).length, "countries"]
-    ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
+    ];
+    const html=rows.map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
+    $("#stats").innerHTML=html; const cover=$("#cover-stats"); if(cover)cover.innerHTML=html;
   }
 
   function renderChips() {
@@ -434,6 +440,7 @@
     root.querySelectorAll("[data-story]").forEach(b => b.addEventListener("click", () => openStory(b.dataset.story)));
     root.querySelectorAll("[data-country]").forEach(b => b.addEventListener("click", () => goCountry(b.dataset.country)));
     root.querySelectorAll("[data-site]").forEach(b => b.addEventListener("click", () => goSite(b.dataset.site)));
+    root.querySelectorAll("[data-show-place]").forEach(b => b.addEventListener("click", () => goSite(b.dataset.showPlace)));
     root.querySelectorAll("[data-thread]").forEach(b => b.addEventListener("click", () => { setMode("world"); setThread(b.dataset.thread); }));
     root.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); clearSelection(); }));
     root.querySelectorAll("[data-back-thread]").forEach(b => b.addEventListener("click", () => setThread("")));
@@ -448,15 +455,26 @@
   const closeBtn = `<button class="panel-close" data-close aria-label="Close">×</button>`;
 
   function renderIntro() {
-    const picks = state.pillar ? activeStories(stories) : ["japantown","citizen-diplomats","halvorsen","icelanders","jerusalem-center"].map(id=>storyById[id]);
+    if(state.mode==="utah" && !state.pillar){
+      setPanel(`
+      <div class="eyebrow">Start here · Featured by continent</div>
+      <h3>Choose a place on the map</h3>
+      <p class="panel-intro">Tap a hexagon, or start from a featured story below. <b>Show on map</b> flies to its Utah place; the title opens the story.</p>
+      <div class="featured-mini">${FEATURED.map(([continent,id,kicker,title])=>{const st=storyById[id];return `<div class="mini" style="--c:${pillars[st.pillar].color}"><button class="mini-main" data-story="${id}"><img src="/features/${features[id].file}" alt="" loading="lazy"><span><small>${continent}</small><strong>${title}</strong></span></button><button class="mini-map" data-show-place="${st.site}" aria-label="Show ${esc(siteById[st.site].name)} on the map">Show on map ↓</button></div>`}).join("")}</div>`);
+      return;
+    }
+    const picks = state.pillar ? activeStories(stories) : [];
     setPanel(state.mode === "utah" ? `
-      <div class="eyebrow">Start here</div>
-      <h3>${state.pillar?pillars[state.pillar].name:'Choose a place on the map'}</h3>
+      <div class="eyebrow">On the map</div>
+      <h3>${pillars[state.pillar].name}</h3>
+      <p class="panel-intro">${esc(pillars[state.pillar].desc)} Choose a highlighted place on the map, or read from the list.</p>
       ${picks.map(storyButton).join("")}` : `
-      <div class="eyebrow">The World</div>
+      <div class="eyebrow">The World map</div>
       <h3>Explore by country</h3>
-      <p>Choose a country on the map or follow a group of connections.</p>
-      <div class="pill-list">${Object.entries(threads).map(([k, t]) => `<button class="pill" data-thread="${k}">${esc(t.name)}</button>`).join("")}</div>`);
+      <p>Choose a country on the map, or follow a network of connections back to Utah.</p>
+      <div class="pill-list">${Object.entries(threads).map(([k, t]) => `<button class="pill" data-thread="${k}">${esc(t.name)}</button>`).join("")}</div>
+      <h5>Featured by continent</h5>
+      <div class="featured-mini">${FEATURED.map(([continent,id,kicker,title])=>`<div class="mini"><button class="mini-main" data-story="${id}"><img src="/features/${features[id].file}" alt="" loading="lazy"><span><small>${continent}</small><strong>${title}</strong></span></button></div>`).join("")}</div>`);
   }
 
   function renderSelection() {
@@ -569,7 +587,7 @@
     const t = document.documentElement.dataset.theme;
     themeBtn.setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
     themeBtn.title = themeBtn.getAttribute("aria-label");
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#12141a" : "#f6f1e7");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#101c26" : "#fcfaf4");
   }
   themeBtn.addEventListener("click", () => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -619,7 +637,7 @@
     drawer.querySelectorAll("[data-country]").forEach(b => b.addEventListener("click", () => { closeStory(true); goCountry(b.dataset.country); }));
     drawer.querySelectorAll("[data-feedback]").forEach(b => b.addEventListener("click", () => openFeedback(b.dataset.feedback, `Story: ${s.title}`)));
     drawer.querySelector("[data-share]").addEventListener("click", async e => {
-      const url = location.origin + (location.hostname==="beehive-diplomacy.alexander-079.workers.dev"?"/story/":"/#story/") + s.id;
+      const url = location.origin + "/story/" + s.id;
       try { if (navigator.share) await navigator.share({ title: s.title, text: s.dek, url }); else { await navigator.clipboard.writeText(url); e.target.textContent = "Link copied"; } }
       catch (err) { if(err.name!=="AbortError")window.prompt("Copy the story link",url); }
     });
@@ -659,9 +677,6 @@
     const now = new Date().getFullYear();
     $("#timeline").innerHTML = timeline.map(t => `<button class="moment${t.year > now ? " future" : ""}" style="--c:${pillarColor(storyById[t.story].pillar)}" data-story="${t.story}"><b>${t.year}</b><span>${esc(t.label)}</span></button>`).join("");
     wire($("#timeline"));
-  }
-  function renderInvolved() {
-    $("#involved").innerHTML = getInvolved.filter(g=>!g.internal).map(g => `<a class="involve${g.internal ? " featured" : ""}" href="${g.url}"${g.internal ? "" : ` target="_blank" rel="noopener"`}><h3>${esc(g.title)}</h3><p>${esc(g.text)}</p><span class="go">${esc(g.org)}</span></a>`).join("");
   }
 
   // ---------- Search ----------
@@ -734,12 +749,12 @@
   const feedbackEl = $("#feedback"), fbForm = $("#feedback-form"), fbStatus = $("#fb-status");
   function openFeedback(kind, ctx) {
     window.closeMenu?.();
-    fbForm.reset(); fbStatus.textContent = ""; fbForm.querySelector("button[type=submit]").disabled = false;
+    fbForm.reset(); fbStatus.textContent = ""; fbStatus.className=""; fbForm.querySelector("button[type=submit]").textContent="Send"; fbForm.querySelector(".note").textContent="Notes go privately to the editor. Name and email are optional; leave an email if you'd like a reply."; fbForm.querySelector("button[type=submit]").disabled = false;
     fbForm.elements.kind.value = kind || "suggestion";
     fbForm.elements.context.value = ctx || (drawer.classList.contains("open") ? `Story: ${$("#drawer-title")?.textContent}` : "");
     syncFbKind();
     if(document.documentElement.dataset.editorApi!=="enabled"){
-      fbForm.querySelector(".note").innerHTML='Draft a note here, then copy it into <a href="https://beehive-diplomacy.alexander-079.workers.dev/#suggest" rel="noopener" target="_blank">the editor’s original feedback form</a>. This preview keeps your draft on this device.';
+      fbForm.querySelector(".note").innerHTML='This is a preview, so direct sending is off. Draft a note here, then copy it into <a href="https://beehive.alexanderbhill.com/#suggest" rel="noopener" target="_blank">the feedback form on the live site</a>.';
       fbForm.querySelector("button[type=submit]").textContent="Copy note";
     }
     feedbackEl.hidden = false; fbForm.elements.message.focus();
@@ -748,7 +763,7 @@
   function syncFbKind() {
     const err = fbForm.elements.kind.value === "error";
     $("#fb-title").textContent = err ? "Report an error" : "Suggest a tie";
-    fbForm.elements.message.placeholder = err ? "What's wrong, and what's the correct information? A link to a source helps." : "Which Utah place, person, or group is connected to which country, and how? A link to a source helps.";
+    fbForm.elements.message.placeholder = err ? "What's wrong, and what's the correct information? A link to a source helps." : "Which Utah institution, place, or community is connected to which country, and how? A link to a source helps.";
   }
   fbForm.querySelectorAll("input[name=kind]").forEach(r => r.addEventListener("change", syncFbKind));
   $("#fb-cancel").addEventListener("click", closeFeedback);
@@ -770,15 +785,15 @@
       const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !r.headers.get("content-type")?.includes("json")) throw new Error(j.error || "Something went wrong.");
-      fbStatus.textContent = "Thank you. Your note was sent to the editor.";
+      fbStatus.className="ok"; fbStatus.textContent = "Thank you — your note was sent. The editor reads every one.";
       setTimeout(closeFeedback, 1800);
-    } catch (err) { fbStatus.textContent = err.message + " Please try again."; btn.disabled = false; }
+    } catch (err) { fbStatus.className="err"; fbStatus.textContent = err.message + " Please check your note and try again."; btn.disabled = false; }
   });
   document.querySelectorAll("[data-open-feedback]").forEach(b => b.addEventListener("click", () => openFeedback(b.dataset.openFeedback)));
 
   // ---------- Routing (real paths so shared links get their own previews) ----------
   let silent = false;
-  const usePaths=location.hostname==="beehive-diplomacy.alexander-079.workers.dev";
+  const usePaths=["beehive.alexanderbhill.com","beehive-diplomacy.alexander-079.workers.dev","localhost","127.0.0.1"].includes(location.hostname);
   const isAtlasRoute=hash=>/^#(story\/|country\/|site\/|world$)/.test(hash);
   function currentRoute() { return isAtlasRoute(location.hash)?location.hash.slice(1):location.pathname.replace(/^\/+|\/+$/g, ""); }
   function titleFor(route) {
@@ -832,7 +847,7 @@
   window.addEventListener("resize", () => { if (touch && innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rT); rT = setTimeout(render, 150); });
 
   // ---------- Load ----------
-  renderFeatures(); renderStats(); renderChips(); renderMenu(); renderTopics(); renderPeople(); renderInvolved(); renderTimeline();
+  renderFeatures(); renderStats(); renderChips(); renderMenu(); renderTopics(); renderPeople(); renderTimeline();
   Promise.all([d3.json("/data/utah.json"), d3.json("/data/world-50m.json")]).then(([u, w]) => {
     utahGeo = u;
     worldFeatures = topojson.feature(w, w.objects.countries).features;

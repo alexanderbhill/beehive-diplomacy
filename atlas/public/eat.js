@@ -66,6 +66,37 @@
     b.querySelector("[data-clear]")?.addEventListener("click", e => { e.stopPropagation(); setCont(""); });
   }
 
+
+  // ---------- Hex-plate hero: one hexagon per place, colored by continent ----------
+  function renderPlate(){
+    const el=$("#hex-plate"); if(!el)return;
+    const order=Object.keys(CONT);
+    const sorted=eats.slice().sort((a,b)=>order.indexOf(a.continent)-order.indexOf(b.continent)||a.name.localeCompare(b.name));
+    const R=27,dx=R*1.74,dy=R*1.5,pos=[];
+    for(let row=-7;row<=7;row++)for(let col=-7;col<=7;col++){
+      const x=320+col*dx+(row%2?dx/2:0),y=292+row*dy;
+      if(Math.hypot(x-320,y-292)<232&&Math.hypot(x-320,y-292)>34)pos.push([x,y]);
+    }
+    pos.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+    const chosen=sorted.map((e,i)=>pos[Math.floor(i*pos.length/sorted.length)]);
+    chosen.sort((a,b)=>Math.atan2(a[1]-292,a[0]-320)-Math.atan2(b[1]-292,b[0]-320));
+    const hex=(x,y,r)=>"M"+[0,1,2,3,4,5].map(i=>{const a=Math.PI/3*i-Math.PI/2;return (x+r*Math.cos(a)).toFixed(1)+","+(y+r*Math.sin(a)).toFixed(1)}).join("L")+"Z";
+    const cells=sorted.map((e,i)=>{const [x,y]=chosen[i];return `<path class="plate-hex" data-eat="${e.id}" d="${hex(x,y,R-2.5)}" fill="${CONT[e.continent].color}"><title>${esc(e.name)} · ${esc(e.country)}</title></path>`}).join("");
+    el.innerHTML=`<svg viewBox="0 0 640 600" aria-hidden="true">
+      <g class="steam" fill="none" stroke-linecap="round">
+        <path d="M245 58q-14-24 0-44" stroke="#D9603F"/><path d="M320 50q-14-26 0-48" stroke="#D49A1E"/><path d="M395 58q-14-24 0-44" stroke="#2E9C94"/>
+      </g>
+      <circle class="plate-rim" cx="320" cy="292" r="252"/><circle class="plate-face" cx="320" cy="292" r="238"/>
+      ${cells}
+      <g class="plate-center"><path d="${hex(320,292,34)}"/><text x="320" y="288" text-anchor="middle">UTAH</text><text x="320" y="306" text-anchor="middle">${eats.length} places</text></g>
+</svg>
+      <figcaption>Six continents, one table: every hexagon is a place on the food map. Tap one to find it below.</figcaption>
+      <div class="plate-legend">${order.filter(k=>eats.some(e=>e.continent===k)).map(k=>`<button class="chip" data-cont="${k}"><i style="background:${CONT[k].color}"></i>${k} · ${eats.filter(e=>e.continent===k).length}</button>`).join("")}</div>`;
+    el.querySelectorAll(".plate-hex").forEach(h=>h.addEventListener("click",()=>select(+h.dataset.eat,true)));
+    el.querySelectorAll("[data-cont]").forEach(b=>b.addEventListener("click",()=>{setCont(b.dataset.cont);document.querySelector("#map-section").scrollIntoView({behavior:speed(1)?"smooth":"instant"})}));
+  }
+  renderPlate();
+
   // ---------- Panel ----------
   function setPanel(html, sheet) {
     panel.innerHTML = html;
@@ -167,18 +198,62 @@
     setZoomState(b.dataset.zoom);
   }));
 
-  // Search names, cuisines, dishes and neighborhoods.
+  // Discovery: cravings + search with synonyms, match reasons, and counts.
   const query=$("#food-query"), res=$("#food-results");
   const clean=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const cityOf=e=>e.address.split(",").slice(-1)[0].replace(/\(.*\)/,"").replace(/^Downtown /,"").trim();
+  const SYNONYMS={
+    noodle:["japan","thailand","vietnam","ramen","pho","pad thai"],noodles:["japan","thailand","vietnam","ramen","pho"],
+    ramen:["japan"],sushi:["japan"],taco:["mexico"],tacos:["mexico"],dumpling:["nepal","momo","japan"],dumplings:["nepal","momo","japan"],
+    momo:["nepal"],curry:["india","thailand","nepal"],injera:["ethiopia"],ethiopian:["ethiopia"],sambusa:["somalia","horn of africa"],
+    ceviche:["peru"],peruvian:["peru"],kebab:["lebanon","middle east","iraq"],falafel:["lebanon","middle east"],
+    bakery:["bakery","panaderia","kolache","pastry"],pastry:["bakery","kolache"],market:["market"],grocery:["market"],
+    coffee:["coffee","ethiopia"],tea:["coffee","market"],spicy:["thailand","india","somalia","mexico"],
+    island:["tonga","samoa","oceania"],pacific:["tonga","samoa","oceania"],greek:["greece"],italian:["italy"],
+    indian:["india"],thai:["thailand"],japanese:["japan"],mexican:["mexico"],somali:["somalia"],afghan:["afghanistan"],
+    vietnamese:["vietnam"],korean:["korea"],chinese:["china"],turkish:["turkey","middle east"],lebanese:["lebanon"],
+    venezuelan:["venezuela"],dominican:["dominican republic"],honduran:["honduras"],bosnian:["bosnia"],german:["germany"],
+    czech:["czech"],uzbek:["uzbekistan"],burmese:["myanmar"],indonesian:["indonesia"],malaysian:["malaysia"],taiwanese:["taiwan"]
+  };
+  const CRAVINGS=[["Sambusas","sambusa"],["Noodles","noodles"],["Tacos","tacos"],["Injera","injera"],["Dumplings & momo","dumplings"],["Ceviche","ceviche"],["Curry","curry"],["Bakery","bakery"],["Markets","market"],["Coffee","coffee"]];
+  const cravingsEl=$("#cravings");
+  if(cravingsEl){
+    cravingsEl.innerHTML='<span class="cravings-label">Craving something?</span>'+CRAVINGS.map(([label,q])=>`<button class="chip craving" data-q="${q}" aria-pressed="false">${label}</button>`).join("");
+    cravingsEl.querySelectorAll(".craving").forEach(b=>b.addEventListener("click",()=>{
+      const on=b.getAttribute("aria-pressed")==="true";
+      cravingsEl.querySelectorAll(".craving").forEach(x=>x.setAttribute("aria-pressed","false"));
+      query.value=on?"":b.dataset.q; if(!on)b.setAttribute("aria-pressed","true"); show(); query.focus();
+    }));
+  }
+  function matchEat(e,q){
+    const fields={name:e.name,country:e.country,continent:e.continent,city:cityOf(e),kind:e.kind,note:e.note};
+    const hay=clean(Object.values(fields).join(" "));
+    const reasons=[];
+    for(const term of q.split(/\s+/).filter(Boolean)){
+      if(hay.includes(term)){const f=Object.entries(fields).find(([,v])=>clean(v).includes(term));reasons.push(f?f[0]:term);continue}
+      const syn=(SYNONYMS[term]||[]).find(x=>hay.includes(clean(x)));
+      if(syn){reasons.push(term+" → "+syn);continue}
+      return null;
+    }
+    return [...new Set(reasons)];
+  }
   const show=()=>{
     const q=clean(query.value.trim());res.hidden=!q;if(!q)return;
-    const matches=eats.filter(e=>q.split(/\s+/).every(t=>clean([e.country,e.continent,e.name,e.kind,e.address,e.note].join(" ")).includes(t)));
-    res.innerHTML=matches.map(e=>'<button data-id="'+e.id+'"><b>'+esc(e.name)+'</b><span>'+esc(e.country)+' · '+esc(e.address)+'</span></button>').join("")||"<p>No matches. Try another dish, country or city.</p>";
+    const matches=eats.map(e=>({e,why:matchEat(e,q)})).filter(x=>x.why)
+      .sort((a,b)=>a.e.name.localeCompare(b.e.name));
+    res.innerHTML=`<div class="food-results-head" role="status">${matches.length} ${matches.length===1?"place":"places"} for “${esc(query.value.trim())}”<button type="button" id="food-clear">Clear</button></div>`+
+      (matches.map(({e,why})=>'<button data-id="'+e.id+'"><b>'+esc(e.name)+'</b><span>'+esc(e.country)+' · '+esc(cityOf(e))+' · matches: '+esc(why.join(", "))+'</span></button>').join("")
+      ||"<p>No matches yet. Try a craving above, a country, or a city like Provo or Ogden.</p>");
+    $("#food-clear")?.addEventListener("click",()=>{query.value="";cravingsEl?.querySelectorAll(".craving").forEach(x=>x.setAttribute("aria-pressed","false"));show();query.focus()});
   };
-  res.onclick=e=>{const b=e.target.closest("button");if(b){res.hidden=true;select(+b.dataset.id,true)}};
+  res.onclick=e=>{const b=e.target.closest("button[data-id]");if(b){res.hidden=true;select(+b.dataset.id,true)}};
   query.addEventListener("input",show);query.addEventListener("focus",show);
-  query.addEventListener("keydown",e=>{if(e.key==="Escape")res.hidden=true;if(e.key==="Enter")res.querySelector("button")?.click()});
-  document.addEventListener("click",e=>{if(!e.target.closest("#food-results,#open-search,.find-food"))res.hidden=true});
+  query.addEventListener("keydown",e=>{if(e.key==="Escape"){res.hidden=true;query.blur()}if(e.key==="Enter")res.querySelector("button[data-id]")?.click();
+    if(e.key==="ArrowDown"){e.preventDefault();res.querySelector("button[data-id]")?.focus()}});
+  res.addEventListener("keydown",e=>{const btns=[...res.querySelectorAll("button[data-id]")];const i=btns.indexOf(document.activeElement);
+    if(e.key==="ArrowDown"&&btns[i+1]){e.preventDefault();btns[i+1].focus()}
+    if(e.key==="ArrowUp"){e.preventDefault();(btns[i-1]||query).focus()}});
+  document.addEventListener("click",e=>{if(!e.target.closest("#food-results,#open-search,.find-food,.cravings"))res.hidden=true});
   $("#open-search").onclick=()=>{query.scrollIntoView({block:"center"});query.focus();show()};
   const toggle=open=>{$("#menu").hidden=!open;$("#menu-btn").setAttribute("aria-expanded",open)};
   $("#menu-btn").onclick=()=>toggle($("#menu").hidden);

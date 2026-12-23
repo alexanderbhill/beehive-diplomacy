@@ -1,8 +1,5 @@
 (() => {
   const $=s=>document.querySelector(s);
-  const clock=new Intl.DateTimeFormat('en-US',{hour:'numeric', minute:'2-digit',timeZone:'America/Denver'});
-  function minute(){$('#utah-time').textContent=clock.format(new Date())}
-  minute();setInterval(minute,30000);
   document.querySelectorAll('.turns').forEach(group=>{
     const row=document.getElementById(group.dataset.for);
     const [prev,next]=group.querySelectorAll('button');
@@ -21,7 +18,7 @@
   });
   const credits=$('#credit-dialog');
   $('#show-credits').onclick=()=>{
-    document.getElementById('credit-list').innerHTML='<p>Utah panorama and food illustration created with generative AI. Globe relief and boundaries from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>'+
+    document.getElementById('credit-list').innerHTML='<p>Logo, landmark skyline, story plates, and food-map plate are original drawings for this atlas. The food illustration in the home-page band was created with generative AI. Globe relief and boundaries from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>'+
     Object.entries(EDITION_IMAGES).map(([kind,list])=>'<h3>'+(kind==='features'?'Story photographs':'Portraits')+'</h3>'+Object.entries(list).map(([id,x])=>
       `<div><img loading="lazy" src="/${kind}/${x.file}" alt=""><p>${x.name||x.alt}<br><a href="${x.source}" target="_blank" rel="noopener">${x.credit}</a> · ${x.licenseUrl?'<a target="_blank" rel="noopener" href="'+x.licenseUrl+'">'+x.license+'</a>':x.license}</p></div>`).join('')).join('');
     credits.showModal();credits.scrollTop=0;
