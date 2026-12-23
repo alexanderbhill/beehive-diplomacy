@@ -72,8 +72,13 @@ Dark: bg `#101c26`, text `#fff4dd`, honey `#f3bb62`, mark `#f2b751`.
 Topic and continent colors share one eight-hue set defined in
 `public/data/core.js` and `public/eat.js`.
 
-Theme follows the operating system (`prefers-color-scheme`); there is no
-light/dark toggle and no stored preference.
+Theme is set by the editor in `/admin` (Day / Night / Auto, stored as
+`theme` in `adm:content`, default Auto). Day/Night force that theme for
+every visitor: the worker injects `data-theme` into public HTML before
+first paint, and CSS dark rules key off it. Auto injects nothing and each
+visitor's operating system (`prefers-color-scheme`) governs. There is no
+visitor-facing toggle. HTML is cached 60s, so a change reaches visitors
+within about a minute.
 
 ## Admin mode and analytics
 
@@ -95,8 +100,9 @@ API is unavailable. Uploaded photos are served from `/api/photo/<id>`.
 An Inbox tab lists form submissions (error reports and suggestions/ideas,
 stored by `src/worker.js` as `error:`/`suggestion:` KV keys) newest-first
 with an unread badge; submissions can be marked read/unread, archived, or
-deleted, and filtered by type. The admin has its own day/night toggle; the public site still follows the
-operating system. The map defaults to the World view; World Table county and
+deleted, and filtered by type. The admin Day/Night/Auto control sets the
+site-wide theme visitors see (see Theme above); the admin chrome previews
+the same choice. The map defaults to the World view; World Table county and
 country groups start collapsed as accordions.
 
 Analytics are privacy-light and first-party: a beacon records path, date,

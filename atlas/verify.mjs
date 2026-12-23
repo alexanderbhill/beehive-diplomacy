@@ -72,7 +72,8 @@ assert.ok(eatJs.includes('SYNONYMS'),'food synonyms kept');
 assert.ok(indexHtml.includes('src="/art/utah.webp"')&&indexHtml.includes('Delicate Arch'),'original splash panorama restored');
 assert.ok(!/About this atlas|id="method"|#method/.test(indexHtml+eatHtml),'about section removed');
 assert.ok(!/Salt Lake City, Utah/.test(indexHtml+eatHtml),'no Salt Lake City, Utah under byline');
-assert.ok(!/id="theme"|bd-theme|data-theme/.test(indexHtml+eatHtml+appJs+eatJs),'no theme toggle / stored preference');
+assert.ok(!/id="theme"|bd-theme/.test(indexHtml+eatHtml+appJs+eatJs),'no visitor theme toggle / stored preference');
+assert.ok(!/data-theme/.test(indexHtml+eatHtml),'theme injected by worker only, not baked into HTML');
 assert.ok(indexHtml.includes('Find a new corner of the world without a plane ticket.')&&!indexHtml.includes('Passport not required'),'home food tagline, no passport line');
 assert.ok(indexHtml.indexOf('id="supper"')<indexHtml.indexOf('id="moments"'),'through the years under food section');
 console.log('Revision checks passed: feedback host, five featured, World Table, removals, splash panorama, bee-globe logo.');
@@ -89,14 +90,28 @@ for(const f of ['/admin.html','/admin.js','/admin.css'])assert.ok(files.includes
   assert.equal(adminRes.status,200,'/admin serves');
   assert.ok((await adminRes.text()).includes('admin.js'),'/admin loads admin.js');
   const content=await (await test('/api/content',mock)).json();
-  assert.deepEqual(content,{featured:null,stories:{},eats:{},addedStories:[],addedEats:[],sites:[],countries:[]},'/api/content default without KV');
+  assert.deepEqual(content,{theme:'auto',featured:null,stories:{},eats:{},addedStories:[],addedEats:[],sites:[],countries:[]},'/api/content default without KV (theme auto)');
   assert.equal((await test('/api/admin/me',mock)).status,401,'admin me unauthenticated');
   assert.equal((await test('/api/admin/analytics',mock)).status,401,'analytics unauthenticated');
   assert.equal((await test('/api/admin/feedback',mock)).status,401,'inbox unauthenticated');
 }
 assert.ok(appJs.includes('overrides.sites')&&appJs.includes('overrides.countries')&&appJs.includes('o.pillar')&&appJs.includes('o.countries'),'topic/place/countries overrides merge');
 assert.ok(eatJs.includes('o.continent')&&eatJs.includes('o.county'),'restaurant field overrides merge');
-console.log('Round 3 checks passed: world default, accordions, admin route + APIs gated, topic/place/countries editable.');
+// Admin-set site theme: worker injects data-theme; Auto injects nothing.
+for(const [theme,needle] of [['dark','<html data-theme="dark" lang="en"'],['light','<html data-theme="light" lang="en"']]){
+  const kvEnv={...env,FEEDBACK:{async get(){return JSON.stringify({theme})}}};
+  for(const page of ['/','/eat','/index.html','/eat/index.html']){
+    const html=await (await preview.fetch(new Request(origin+page),kvEnv,{})).text();
+    assert.ok(html.includes(needle),page+' forced '+theme+' theme injected');
+    assert.ok(html.includes('<meta name="theme-color" content="'+(theme==='dark'?'#101c26':'#fcfaf4')+'">'),page+' theme-color matches forced '+theme);
+  }
+}
+{
+  const kvEnv={...env,FEEDBACK:{async get(){return JSON.stringify({theme:'auto'})}}};
+  const html=await (await preview.fetch(new Request(origin+'/'),kvEnv,{})).text();
+  assert.ok(!html.includes('data-theme='),'auto theme injects nothing (OS governs)');
+}
+console.log('Round 3 checks passed: world default, accordions, admin route + APIs gated, topic/place/countries editable, site theme injection.');
 
 // --- New stories (102 total; #8 Somali and #9 Sundance skipped by editor) ---
 {

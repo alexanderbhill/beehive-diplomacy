@@ -97,7 +97,7 @@ const password = process.env.ADMIN_TEST_PASSWORD;
   const res = await call(req('/api/content'));
   const body = await res.json();
   check('GET /api/content default shape',
-    res.status === 200 && body.featured === null &&
+    res.status === 200 && body.theme === 'auto' && body.featured === null &&
     JSON.stringify(body.stories) === '{}' && JSON.stringify(body.eats) === '{}' &&
     Array.isArray(body.addedStories) && body.addedStories.length === 0 &&
     Array.isArray(body.addedEats) && body.addedEats.length === 0 &&
@@ -162,6 +162,7 @@ if (!password) {
   check('PUT /api/admin/content bad CSRF 403', badCsrf.status === 403, `status ${badCsrf.status}`);
 
   const content = {
+    theme: 'dark',
     featured: ['story-a'],
     stories: {
       'story-a': {
@@ -205,6 +206,7 @@ if (!password) {
   check('stored bodyHtml keeps allowed markup + rel=noopener',
     html.includes('<b>bold</b>') && html.includes('<em>italics</em>') &&
     html.includes('<a href="https://example.com/x" rel="noopener">good link</a>'), html);
+  check('site theme round-trips (dark)', pub.theme === 'dark');
   check('topic/place/countries overrides round-trip',
     pub.stories['story-c'].pillar === 'defense' && pub.stories['story-c'].site === 'new-place' &&
     JSON.stringify(pub.stories['story-c'].countries) === '["410","bhutan"]');
@@ -219,6 +221,7 @@ if (!password) {
 
   // Invalid topic/place/countries/continent/coords are rejected, not stored.
   for (const [label, bad] of [
+    ['bad theme', { theme: 'midnight' }],
     ['bad topic', { stories: { x: { pillar: 'National Security' } } }],
     ['bad place id', { stories: { x: { site: 'Not A Slug!' } } }],
     ['bad countries', { stories: { x: { countries: '410' } } }],
@@ -235,7 +238,7 @@ if (!password) {
   }
   const stillThere = await (await call(req('/api/content'))).json();
   check('rejected PUTs did not clobber stored content',
-    stillThere.stories['story-c'].pillar === 'defense' && stillThere.sites.length === 1);
+    stillThere.theme === 'dark' && stillThere.stories['story-c'].pillar === 'defense' && stillThere.sites.length === 1);
   check('content round-trips (featured/hidden/added)',
     pub.featured[0] === 'story-a' && pub.stories['story-b'].hidden === true &&
     pub.addedStories[0].id === 'added-1' && pub.addedEats[0].name === 'New Place' &&

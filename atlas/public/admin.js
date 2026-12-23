@@ -82,6 +82,7 @@
   function normalizeContent(raw) {
     const c = raw && typeof raw === "object" ? raw : {};
     return {
+      theme: ["auto", "light", "dark"].includes(c.theme) ? c.theme : "auto",
       featured: Array.isArray(c.featured) ? c.featured.slice() : null,
       stories: c.stories && typeof c.stories === "object" ? c.stories : {},
       eats: c.eats && typeof c.eats === "object" ? c.eats : {},
@@ -234,30 +235,55 @@
     }
   }
 
-  /* ---------------- Theme (admin only) ---------------- */
-  const themeBtn = $("#theme-toggle");
-  function paintThemeButton() {
-    const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    themeBtn.textContent = dark ? "☀ Day" : "☾ Night";
-    themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+  /* ---------------- Site theme (what visitors see) ---------------- */
+  /* Day/Night force that theme for every visitor; Auto follows each
+     visitor's OS. Persisted server-side in content.theme; the worker
+     injects data-theme into public HTML. The admin chrome previews the
+     same choice (Auto previews this device's OS scheme). */
+  const themeButtons = [...document.querySelectorAll("[data-site-theme]")];
+  const osDark = () => !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  function paintSiteTheme() {
+    let stored = null;
+    try { stored = localStorage.getItem("bd-site-theme"); } catch (e) { /* ignore */ }
+    const setting = content ? content.theme
+      : (["auto", "light", "dark"].includes(stored) ? stored : "auto");
+    for (const btn of themeButtons) {
+      btn.setAttribute("aria-pressed", btn.dataset.siteTheme === setting ? "true" : "false");
+    }
+    const preview = setting === "auto" ? (osDark() ? "dark" : "light") : setting;
+    document.documentElement.setAttribute("data-theme", preview);
+    try { localStorage.setItem("bd-site-theme", setting); } catch (e) { /* ignore */ }
   }
-  themeBtn.addEventListener("click", () => {
-    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    try { localStorage.setItem("bd-admin-theme", next); } catch (e) { /* ignore */ }
-    paintThemeButton();
-  });
-  if (window.matchMedia) {
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
-      let stored = null;
-      try { stored = localStorage.getItem("bd-admin-theme"); } catch (err) { /* ignore */ }
-      if (stored !== "light" && stored !== "dark") {
-        document.documentElement.setAttribute("data-theme", e.matches ? "dark" : "light");
-        paintThemeButton();
-      }
+  for (const btn of themeButtons) {
+    btn.addEventListener("click", async () => {
+      if (!content) { toast("Log in first — the site theme is saved on the server.", true); return; }
+      const next = btn.dataset.siteTheme;
+      if (next === content.theme) return;
+      const previous = content.theme;
+      content.theme = next;
+      paintSiteTheme();
+      const label = next === "light" ? "Day" : next === "dark" ? "Night" : "Auto (visitor's system)";
+      const ok = await saveContent("Site theme set to " + label + ". Visitors see it within about a minute.");
+      if (!ok) { content.theme = previous; paintSiteTheme(); }
     });
   }
-  paintThemeButton();
+  if (window.matchMedia) {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (!content || content.theme === "auto") paintSiteTheme();
+    });
+  }
+  paintSiteTheme();
+  // /api/content is public: sync the control to the saved site theme even
+  // before login, so the header never shows a stale choice.
+  fetch("/api/content", { credentials: "same-origin" })
+    .then(r => (r.ok ? r.json() : null))
+    .then(c => {
+      if (!content && c && ["auto", "light", "dark"].includes(c.theme)) {
+        try { localStorage.setItem("bd-site-theme", c.theme); } catch (e) { /* ignore */ }
+        paintSiteTheme();
+      }
+    })
+    .catch(() => { /* keep cached preview */ });
 
   /* ---------------- Login / session ---------------- */
   const loginView = $("#login-view"), appView = $("#app-view"), logoutBtn = $("#logout-btn");
@@ -312,6 +338,7 @@
     csrf = null;
     content = null;
     dirtyEditors.clear();
+    paintSiteTheme();
     showLogin();
     toast("Logged out.");
   });
@@ -327,6 +354,7 @@
       toast("Could not load saved edits: " + err.message, true);
     }
     featuredDraft = (content.featured || DEFAULT_FEATURED).slice();
+    paintSiteTheme();
     renderFeatured();
     renderList("stories");
     renderList("people");

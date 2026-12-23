@@ -129,7 +129,8 @@
       ctx.beginPath();ctx.moveTo(x*(r+4),y*(r+4));ctx.lineTo(x*(r+4+len),y*(r+4+len));
       ctx.strokeStyle='#98744b99';ctx.lineWidth=.8;ctx.stroke();
     }
-    const night=matchMedia('(prefers-color-scheme: dark)').matches;
+    const forced=document.documentElement.dataset.theme;
+    const night=forced?forced==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
     for(const p of paths){
       const samples=p.nodes.map(([u,v,w])=>{
         const x=u*ca-w*sa,t=w*ca+u*sa,y=t*sb-v*cb,z=v*sb+t*cb;

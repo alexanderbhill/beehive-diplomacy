@@ -1,5 +1,6 @@
 /* The World Table (/eat/) — page-specific styles.
-   Theme follows the operating system only: no toggle, no data-theme.
+   Theme: admin-set site theme via html[data-theme] (worker-injected);
+   no attribute = Auto, follows the visitor operating system.
    Variables mirror journal.css so this page matches the main atlas in
    whichever scheme the OS chooses, even before shared CSS moves over. */
 :root{
@@ -11,15 +12,19 @@
   --on-honey:#fff;--sky:#c4d9da;--sunset:#f7dfa8;--rust:#995025;--band:#f4efe3;
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){
-  :root{
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#101c26;--ink:var(--bg);--ink-2:#162833;--ink-3:#1e3441;--line:#3a4a54;
+    --text:#fff4dd;--text-2:#e3e0d4;--muted:#bfcbc9;--honey:#f3bb62;--honey-dim:#ecab3821;
+    --on-honey:#10202b;--sea:#0f2231;--land:#384648;--land-dim:#263b46;
+    --sky:#173c50;--sunset:#ab7256;--rust:#ffc277;--band:#142531;
+    color-scheme:dark;
+  }}:root[data-theme="dark"]{
     --bg:#101c26;--ink:var(--bg);--ink-2:#162833;--ink-3:#1e3441;--line:#3a4a54;
     --text:#fff4dd;--text-2:#e3e0d4;--muted:#bfcbc9;--honey:#f3bb62;--honey-dim:#ecab3821;
     --on-honey:#10202b;--sea:#0f2231;--land:#384648;--land-dim:#263b46;
     --sky:#173c50;--sunset:#ab7256;--rust:#ffc277;--band:#142531;
     color-scheme:dark;
   }
-}
 html{scroll-padding-top:var(--nav)}
 body{background:var(--bg);color:var(--text)}
 
@@ -27,7 +32,7 @@ body{background:var(--bg);color:var(--text)}
 .wt-cover{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:4%;
   min-height:clamp(560px,44vw,800px);padding:clamp(40px,4vw,72px) var(--pad) clamp(64px,6vw,110px);background:var(--bg)}
 .wt-cover:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.077;mix-blend-mode:multiply;background:url("/art/paper.svg")}
-@media (prefers-color-scheme:dark){.wt-cover:after{mix-blend-mode:screen;opacity:.036}.wt-cover .heavens:before{opacity:.28}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .wt-cover:after{mix-blend-mode:screen;opacity:.036}:root:not([data-theme="light"]) .wt-cover .heavens:before{opacity:.28}}:root[data-theme="dark"] .wt-cover:after{mix-blend-mode:screen;opacity:.036}:root[data-theme="dark"] .wt-cover .heavens:before{opacity:.28}
 .wt-copy{position:relative;z-index:2;width:50%}
 .wt-copy h1{font:500 clamp(4.6rem,7.6vw,9rem)/.92 var(--serif);font-variation-settings:"opsz" 115;
   letter-spacing:-.045em;margin:0 0 0 -.035em;color:var(--text)}
@@ -38,7 +43,7 @@ body{background:var(--bg);color:var(--text)}
 .wt-stats{margin:0 0 1.6rem;flex-wrap:wrap;row-gap:.6rem;gap:1.4rem}
 .wt-actions{display:flex;align-items:center;gap:clamp(14px,2vw,28px);flex-wrap:wrap}
 .wt-actions .solid{display:inline-flex;align-items:center}
-@media (prefers-color-scheme:dark){.wt-actions .solid{background:#f3b95c;color:#132837}.wt-actions .solid:hover{background:#ffd591}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .wt-actions .solid{background:#f3b95c;color:#132837}:root:not([data-theme="light"]) .wt-actions .solid:hover{background:#ffd591}}:root[data-theme="dark"] .wt-actions .solid{background:#f3b95c;color:#132837}:root[data-theme="dark"] .wt-actions .solid:hover{background:#ffd591}
 .wt-art{position:relative;z-index:1;width:50%;margin:0}
 .wt-art img{width:100%;height:auto;display:block;filter:drop-shadow(0 24px 34px rgba(20,54,70,.20))}
 @media (prefers-reduced-motion:no-preference){

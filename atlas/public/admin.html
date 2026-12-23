@@ -8,11 +8,13 @@
 <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>
-/* Admin-only theme: stored choice wins, otherwise follow the OS.
+/* Site theme preview: the Day/Night/Auto control sets what visitors see
+   (persisted server-side). Before login we only have the last known choice
+   cached in localStorage; admin.js syncs it from /api/content after login.
    Runs before CSS paints so there is no flash of the wrong theme. */
 (function () {
   var stored = null;
-  try { stored = localStorage.getItem("bd-admin-theme"); } catch (e) { /* private mode */ }
+  try { stored = localStorage.getItem("bd-site-theme"); } catch (e) { /* private mode */ }
   var theme = (stored === "light" || stored === "dark")
     ? stored
     : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -30,7 +32,14 @@
   </a>
   <div class="top-actions">
     <a class="top-link" href="/" target="_blank" rel="noopener">View site</a>
-    <button type="button" class="ghost-btn" id="theme-toggle" aria-label="Toggle day and night theme"></button>
+    <div class="theme-control" role="group" aria-label="Site theme visitors see">
+      <span class="theme-label" id="theme-label">Site theme</span>
+      <div class="theme-seg" role="group" aria-labelledby="theme-label">
+        <button type="button" data-site-theme="light" aria-pressed="false" title="Force Day for every visitor">☀ Day</button>
+        <button type="button" data-site-theme="dark" aria-pressed="false" title="Force Night for every visitor">☾ Night</button>
+        <button type="button" data-site-theme="auto" aria-pressed="true" title="Follow each visitor's operating system">Auto</button>
+      </div>
+    </div>
     <button type="button" class="ghost-btn" id="logout-btn" hidden>Log out</button>
   </div>
 </header>

@@ -681,10 +681,14 @@
     pop.style.left = left + "px"; pop.style.top = top + "px";
   }
 
-  // ---------- Theme: follows the system preference; there is no toggle ----------
-  // CSS follows prefers-color-scheme; re-render map colors when the OS scheme flips.
+  // ---------- Theme: admin-set site theme, else the visitor's OS ----------
+  // The worker injects data-theme="light|dark" on <html> when the admin has
+  // forced Day/Night; with no attribute (Auto) prefers-color-scheme governs.
+  // Re-render map colors when the OS scheme flips (Auto only — a forced
+  // theme ignores OS changes, matching the CSS).
   const scheme = matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", () => {
+    if (document.documentElement.dataset.theme) return;
     if (!utahGeo) return;
     const sel = state.selected;
     render();

@@ -22,7 +22,11 @@ const PHOTO_MAX_BYTES = 2.5 * 1024 * 1024;
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ANALYTICS_MAP_CAP = 500;
 
-const defaultContent = () => ({ featured: null, stories: {}, eats: {}, addedStories: [], addedEats: [], sites: [], countries: [] });
+// Site-wide theme set from the admin: 'auto' (visitor OS, the default),
+// 'light' (Day), or 'dark' (Night). Stored in adm:content.theme; the
+// worker injects data-theme into public HTML (see atlas.mjs/siteTheme).
+export const SITE_THEMES = new Set(['auto', 'light', 'dark']);
+const defaultContent = () => ({ theme: 'auto', featured: null, stories: {}, eats: {}, addedStories: [], addedEats: [], sites: [], countries: [] });
 const emptyDay = () => ({
   views: 0, visitors: {}, pages: {}, countries: {}, regions: {},
   cities: {}, referrers: {}, devices: {},
@@ -405,6 +409,8 @@ function cleanCustomCountries(list) {
 
 function cleanContent(input) {
   if (!isPlainObject(input)) throw new BadContent('Content must be an object.');
+  const theme = input.theme === undefined ? 'auto' : input.theme;
+  if (!SITE_THEMES.has(theme)) throw new BadContent('theme must be "auto", "light", or "dark".');
   let featured = null;
   if (input.featured !== undefined && input.featured !== null) {
     if (!Array.isArray(input.featured) || input.featured.length > 100 ||
@@ -414,6 +420,7 @@ function cleanContent(input) {
     featured = [...input.featured];
   }
   return {
+    theme,
     featured,
     stories: cleanOverrides(input.stories, STORY_OVERRIDE_FIELDS, 'stories'),
     eats: cleanOverrides(input.eats, EAT_OVERRIDE_FIELDS, 'eats'),
@@ -437,7 +444,7 @@ async function serveAdminPage(request, env, url) {
   return new Response(request.method === 'HEAD' ? null : source.body, { status: 200, headers });
 }
 
-async function getContent(env) {
+async function readContent(env) {
   let content = defaultContent();
   if (env.FEEDBACK) {
     try {
@@ -445,7 +452,19 @@ async function getContent(env) {
       if (raw) content = { ...defaultContent(), ...JSON.parse(raw) };
     } catch { /* fall back to default */ }
   }
-  return json(content, 200, { 'cache-control': 'public, max-age=60' });
+  if (!SITE_THEMES.has(content.theme)) content.theme = 'auto';
+  return content;
+}
+
+// Current admin-set site theme ('auto' | 'light' | 'dark'). atlas.mjs calls
+// this on every public HTML serve and injects data-theme before first paint,
+// so there is no flash of the wrong theme and no client fetch involved.
+export async function siteTheme(env) {
+  return (await readContent(env)).theme;
+}
+
+async function getContent(env) {
+  return json(await readContent(env), 200, { 'cache-control': 'public, max-age=60' });
 }
 
 async function putContent(request, env) {
