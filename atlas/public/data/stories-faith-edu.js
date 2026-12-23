@@ -204,5 +204,94 @@ BD.stories.push(
       ["@TheU: Asia Campus celebrates 10 years", "https://attheu.utah.edu/?p=106971"],
       ["University of Utah Academic Affairs: Opening the Asia Campus", "https://academic-affairs.utah.edu/?p=8520"]
     ]
+  },
+{
+    id: "phalaropes", pillar: "edu", site: "gsl", countries: ["032", "152", "068"],
+    title: "Doubling Their Weight",
+    dek: "Each fall, Wilson's phalaropes gorge on Great Salt Lake brine flies, double their weight, and fly to salt lakes in Argentina, Bolivia, and Chile.",
+    body: [
+      "Great Salt Lake and its wetlands support about forty shorebird species, and millions of birds pass through the Intermountain West between Arctic breeding grounds and wintering areas as far south as Argentina. The Wilson's phalarope is the lake's most faithful customer. Audubon estimates that about one-third of the world's population funnels to Great Salt Lake each year; Utah State University Extension calls it the largest resting and feeding area in the world for the species. Estimates differ by year and method, but every one of them makes this lake a hemisphere-scale address.",
+      "The birds arrive lean and eat brine flies until they have roughly doubled their weight, too fat, briefly, to fly well. Then they leave, flying some 5,000 miles in about fifty-four hours to saline lakes in Argentina, Bolivia, Peru, and Chile, arriving about 40 percent lighter than when they left Utah.",
+      "No treaty governs this tie and no delegation maintains it. It depends entirely on the lake holding enough water to raise brine flies, which is why a shrinking Great Salt Lake is also a story about salt lakes in the Andes."
+    ],
+    sources: [
+      ["Cornell Lab: Drought and the Great Salt Lake", "https://www.allaboutbirds.org/news/drought-great-salt-lake-threaten-migratory-stop/"],
+      ["Audubon: Funneling phalaropes", "https://www.audubon.org/rockies/news/funneling-phalaropes"],
+      ["Utah State University Extension: Wilson's phalarope fact sheet", "https://extension.usu.edu/climate/research/wilsons-phalarope-a-migratory-bird-depends-on-the-declining-great-salt-lake"]
+    ]
+  },
+  {
+    id: "moran-eye", pillar: "edu", site: "moran-eye", countries: ["288", "834", "231", "583", "356", "524"],
+    title: "The Eye Hospital in Kumasi",
+    dek: "For about twenty years, the University of Utah's Moran Eye Center has trained eye surgeons and nurses with a teaching hospital in Kumasi, Ghana, and now works from Tanzania to Micronesia.",
+    body: [
+      "The John A. Moran Eye Center's partnership with Komfo Anokye Teaching Hospital in Kumasi, Ghana, is about twenty years old. It began the way these things usually do, with surgical missions, and then changed: surgeon Alan Crandall, cited by the American Academy of Ophthalmology in 2014, shifted the work toward building residency training, bringing young Ghanaian ophthalmologists to Salt Lake City and sending equipment home with them.",
+      "In 2014 the Kumasi hospital opened its Eye Centre of Excellence, one of only two eye hospitals in Ghana. Moran's Global Outreach Division reported in 2019 that it had worked in more than twenty developing countries, performed about 1,200 sight-restoring surgeries and 6,000 eye exams a year, and trained thirty international physicians and nurses annually. It also helped the Federated States of Micronesia create its first National Eye Care Plan.",
+      "Current fellowship partner sites run from India and Nepal to Tanzania, Ghana, and Ethiopia. The model is the story: Utah exports training, and the surgeons stay home."
+    ],
+    sources: [
+      ["Moran Eye Center: Outreach work in Africa", "https://healthcare.utah.edu/moran/outreach/africa"],
+      ["American Academy of Ophthalmology: Crandall humanitarian award, 2014", "https://www.Aao.Org/about/awards/all/awards-detail/2014-outstanding-humanitarian-service-awardee-alan"],
+      ["BusinessGhana: KATH receives Moran equipment and team", "http://www.businessghana.com/site/news/general/112976/KATH-receives-eye-drugs-and-equipment"]
+    ]
+  },
+  {
+    id: "middle-east-center", pillar: "edu", site: "uofu", countries: ["818", "364", "792", "422", "368", "376"],
+    title: "The Egyptian's Library",
+    dek: "An Egyptian scholar, a federal grant, and $20,000 for books built one of North America's great Middle East libraries in Salt Lake City.",
+    body: [
+      "Aziz Suryal Atiya, an Egyptian scholar, first lectured at the University of Utah in 1950 as a Fulbright exchange professor. When he returned at the end of the decade, President A. Ray Olpin gave him $20,000 and told him to take a quarter off and go get books. Middle East Studies and the Middle East Library date to 1959; the Middle East Center itself was established in 1960 with United States Office of Education support, a Cold War investment in knowing a region Utah had few ties to.",
+      "Atiya directed the center first, and Khosrow Mostofi, born in Tehran in 1921 and an immigrant in 1949, followed in 1967. Mostofi pushed the first Middle East courses through skepticism, arranged visiting professors from Türkiye, Iran, Lebanon, Egypt, Iraq, and Israel, and sent the first overseas summer program to the University of Tehran in 1970.",
+      "Arabic, Persian, Turkish, and Hebrew have been taught in Salt Lake City ever since, and the library Atiya bought with that $20,000 grew into one of the continent's significant Middle East collections. The map gained a library before it gained much else in the region."
+    ],
+    sources: [
+      ["Marriott Library: Susan and the traveling tarsh", "https://blog.lib.utah.edu/susan-and-the-traveling-tarsh/"],
+      ["Archives West: Middle East Center records", "https://archiveswest.orbiscascade.org/ark:80444/xv25085"],
+      ["Utah Communication History: Khosrow Mostofi", "https://utahcommhistory.com/2019/12/10/the-legacy-of-dr-khosrow-mostofi-an-uphill-battle-in-establishing-the-university-of-utah-middle-east-center/"]
+    ]
+  },
+  {
+    id: "telescope-array", pillar: "edu", site: "telescope-array", countries: ["392", "410", "056", "643"],
+    title: "Five Hundred Tables in the Desert",
+    dek: "West of Delta, more than 500 detectors spread across 300 square miles of desert watch for the most energetic particles in the universe, in an observatory Japan largely paid for.",
+    body: [
+      "The Telescope Array, hosted by the University of Utah, is an international collaboration of more than thirty universities and research institutions from the United States, Japan, Korea, Russia, and Belgium. It is the largest cosmic ray detector in the Northern Hemisphere, and almost none of it looks like an observatory: hundreds of flat surface detectors, like tables, spread across 300 square miles of Millard County desert west of Delta, waiting for particles from deep space to shower the ground.",
+      "The array began operations in 2008 at a cost of about $25 million after upgrades, and Japan financed about two-thirds of it. Its TAx4 expansion, also funded mostly by Japan, set out to nearly quadruple the instrument; as of the collaboration's 2025 report it is half-built and operating, with 257 of a planned 500 new surface detectors, deployed in 2019, enlarging the observatory to roughly 1,700 square kilometers, and completion still pending. The operations hub is the Millard County Cosmic Ray Center in Delta, not far from the Topaz camp site, where Japanese Americans were incarcerated during the Second World War.",
+      "That pairing is the Utah part of the story: a desert that once held a camp now holds a Japanese-funded instrument for reading the sky, run with partners on three continents."
+    ],
+    sources: [
+      ["University of Utah News: Cosmic ray observatory to expand", "https://unews.utah.edu/articles/cosmic-ray-observatory-to-expand/"],
+      ["Newswise: Cosmic ray observatory gets permit and more cash", "https://www.newswise.com/articles/cosmic-ray-observatory-gets-permit-and-more-cash"],
+      ["Telescope Array collaboration summary (ICRC proceedings)", "https://pos.sissa.it/236/035/pdf"]
+    ]
+  },
+  {
+    id: "mongolia", pillar: "faith", site: "byu", countries: ["496"],
+    title: "The Ambassador Came to Provo",
+    dek: "In 1991 Mongolia's ambassador lectured at BYU and met Church leaders in Salt Lake City; four years later, the first Mongolian missionaries were serving in Utah.",
+    body: [
+      "In March 1991, Genden Nyamdoo, Mongolia's ambassador in Washington, lectured at Brigham Young University and met the First Presidency in Salt Lake City. The visit opened a conversation about a Church presence in Mongolia, and in September 1992 senior missionaries with educator credentials arrived in Ulaanbaatar to teach university and high school classes. The first baptisms followed on February 6, 1993, and Mongolia was dedicated on Zaisan Hill that April.",
+      "The return flow came quickly. In July 1995, Batchimeg Magsar and Soyolmaa Urtnasan became the first full-time missionaries from Mongolia. They did not serve in Asia. They served in Utah, one in the Salt Lake City Temple Square Mission and one in the Provo Mission, until January 1997.",
+      "The Mongolia Ulaanbaatar Mission was formed the same month they left, with Richard E. Cook as its first president. A tie that began with an ambassador's lecture in Provo had, within four years, Mongolians teaching in Utah."
+    ],
+    sources: [
+      ["Church of Jesus Christ: Mongolia chronology", "https://www.churchofjesuschrist.org/study/history/global-histories/mongolia/mn-chronology?lang=eng"],
+      ["BYU Religious Studies Center: The Mongolian Mission", "https://rsc.byu.edu/voice-saints-mongolia/mongolian-mission"]
+    ]
+  },
+  {
+    id: "pratt-chile", pillar: "faith", site: "temple-square", countries: ["152"],
+    title: "Four Months in Valparaíso",
+    dek: "In 1851 Parley P. Pratt reached Valparaíso as the first Latter-day Saint missionary in South America, left four months later without a convert, and the Church waited until 1925 to return.",
+    body: [
+      "Parley P. Pratt sailed from California, not from Utah, with his wife Phoebe and Rufus C. Allen, and disembarked at Valparaíso on November 8, 1851. They were the first Latter-day Saint missionaries in South America, sent from a church headquartered in Salt Lake City to a continent it knew almost nothing about.",
+      "Chile's constitution protected the Catholic Church, and Pratt concluded that proselyting was effectively impossible. A son, Omner, was born on November 30 and died on January 7, 1852, at thirty-eight days old; the cemetery record lists the cause as weakness, and he was buried in Valparaíso's Dissidents Cemetery, where a memorial plaque now marks his short life. The party sailed home on March 2, 1852, without a single convert. The failure shaped policy for generations: the Church did not return to South America in earnest until 1925, nearly seventy-five years later, when it opened headquarters in Buenos Aires.",
+      "Most stories in this atlas are about ties that held. This one is about a tie that failed, a child buried in Valparaíso, and a pause that lasted most of a century."
+    ],
+    sources: [
+      ["BYU Studies: Pratt's 1851 mission to Chile", "https://byustudies.byu.edu/article/hoping-to-establish-a-presence-parley-p-pratts-1851-mission-to-chile"],
+      ["Ensign: The South American Mission (1975)", "https://www.churchofjesuschrist.org/study/ensign/1975/02/the-south-american-mission?lang=eng"],
+      ["Church News: Apostle's 1851 visit to Chile", "https://www.thechurchnews.com/2001/10/27/23243374/apostles-1851-visit-to-chile/"]
+    ]
   }
 );

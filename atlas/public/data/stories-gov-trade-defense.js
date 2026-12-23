@@ -168,17 +168,21 @@ BD.stories.push(
     ]
   },
   {
-    id: "mlm", pillar: "trade", site: "mlm", countries: ["156", "410", "392"],
+    id: "mlm", pillar: "trade", site: "mlm", countries: ["156", "410", "392", "454"],
     title: "Provo's Biggest Export Is a Business Model",
-    dek: "Nu Skin sells in about 50 markets, and China taught it how fragile that can be.",
+    dek: "Nu Skin sells in about 50 markets, China taught it how fragile that can be, and its foundation built a farming school village in Malawi.",
     body: [
       "Nu Skin, based in Provo, sells skin care and supplements through independent distributors in about 50 markets. In 2021 roughly a fifth of its revenue came from mainland China, about as much as from the United States.",
-      "China allows direct selling only under strict rules. Nu Skin was fined there in 2014, and between 2020 and 2022 its mainland customer count fell from about 381,000 to 203,000."
+      "China allows direct selling only under strict rules. Nu Skin was fined there in 2014, and between 2020 and 2022 its mainland customer count fell from about 381,000 to 203,000.",
+      "The same company's other footprint is in Malawi, where, by Nu Skin's account, it has provided aid since 2002. With Malawian businessman Napoleon Dzombe, its Force for Good Foundation created the School of Agriculture for Family Independence at Mtalimanja Village in 2007, a residential farming school housing roughly thirty to forty families at a time for a year of training, husbands and wives in class together, followed by a year of extension support at home. Its first class graduated in 2009.",
+      "The scale figures are largely the company's own: Nu Skin reported in 2021 that its Malawi agriculture, education, and wells programs had touched more than 11,000 students combined, and that its extension program had trained 9,865 farmers since 2013. An independent 2017 study of thirty-five graduate families found a more mixed picture, with production gains at the school often fading after families returned home. Read the headline numbers as a company's report on itself. The village, though, is real, and it makes Provo's export stranger and more interesting: a business model in fifty markets, and a farming school in Malawi."
     ],
     sources: [
       ["Nu Skin 2021 10-K (SEC)", "https://sec.gov/Archives/edgar/data/1021561/000114036122005656/brhc10033829_10k.htm"],
       ["Nu Skin 2023 10-K (SEC)", "https://sec.gov/Archives/edgar/data/1021561/000114036124008111/ef20015265_10k.htm"],
-      ["Fortune: Nu Skin and China (2014)", "https://fortune.com/2014/08/06/nu-skin-china"]
+      ["Fortune: Nu Skin and China (2014)", "https://fortune.com/2014/08/06/nu-skin-china"],
+      ["Nu Skin: Malawi fact sheet", "https://test.nuskin.com/content/dam/office/pacific_new/Shared/en/business_materials/NTC_Malawi_fact_sheet.pdf"],
+      ["Banda et al.: SAFI graduate families study (2017)", "https://academicjournals.org/journal/JAERD/article-full-text/BD86CA065539"]
     ]
   },
   {
@@ -286,16 +290,20 @@ BD.stories.push(
     ]
   },
   {
-    id: "hill-afb", pillar: "defense", site: "hill-afb", countries: ["528"],
+    id: "hill-afb", pillar: "defense", site: "hill-afb", countries: ["528", "360"],
     title: "Dutch Pilots Over the West Desert",
-    dek: "In 2026 the Netherlands sent its biggest-ever F-35 deployment to Hill Air Force Base.",
+    dek: "Dutch F-35s train at Hill, and the depot behind them rebuilds F-16s for air forces around the world.",
     body: [
       "On February 27, 2026, Royal Netherlands Air and Space Force F-35s landed at Hill Air Force Base for Exercise Lightning Forge, the largest F-35 deployment the Dutch had ever made. Through March they flew two waves of sorties a day over the Utah Test and Training Range, dropping live and inert weapons beside the 388th and 419th Fighter Wings, the Air Force's first combat-ready F-35A units.",
-      "One Dutch commander explained why they had come so far: Utah's rugged terrain and realistic threat simulators, which his flat homeland could never offer."
+      "One Dutch commander explained why they had come so far: Utah's rugged terrain and realistic threat simulators, which his flat homeland could never offer.",
+      "The Dutch came for the range. Other air forces come for the depot. Twenty-five air forces around the world fly F-16s, and many keep military members assigned to the F-16 support program's international branch at Hill, where the Ogden Air Logistics Complex sustains the fleet. Its most striking job was an unprecedented foreign military sales effort for Indonesia: twenty-four stored Block 25 F-16s were dismantled in Arizona, shipped about 800 miles north to Hill, regenerated, and delivered, the final six in December 2017 and January 2018.",
+      "Hill's contracting activity also supports F-16 customers from Bahrain, Egypt, Iraq, Israel, Jordan, Morocco, Oman, Pakistan, Singapore, Taiwan, Thailand, and Türkiye, among others. That list is contract scope, not proof that every country's jets pass through Utah, but it shows the reach of a base in Layton: foreign pilots overhead, and foreign air forces in the hangars."
     ],
     sources: [
       ["AFLCMC: Dutch F-35s visit Hill AFB", "https://www.aflcmc.af.mil/NEWS/Article/4439437/dutch-f-35s-visit-hill-afb-to-integrate-and-train-with-388th-fw/"],
-      ["Defensie.nl: F-35 personnel train in Utah", "https://www.defensie.nl/actueel/nieuws/2026/03/02/f-35-personeel-traint-verdediging-navo-met-amerikanen-in-utah"]
+      ["Defensie.nl: F-35 personnel train in Utah", "https://www.defensie.nl/actueel/nieuws/2026/03/02/f-35-personeel-traint-verdediging-navo-met-amerikanen-in-utah"],
+      ["Hill Air Force Base: Sustaining the Ogden ALC, F-16 relationship", "https://www.hill.af.mil/News/Article-Display/Article/1427767/sustaining-the-ogden-alc-f-16-relationship/"],
+      ["Nasdaq: Lockheed secures contract to aid F-16 program", "https://www.nasdaq.com/articles/lockheed-lmt-secures-contract-to-aid-f-16-jet-program-0"]
     ]
   },
   {
@@ -392,6 +400,21 @@ BD.stories.push(
       ["Utah History to Go: Fort Douglas", "https://historytogo.utah.gov/historic-fort-douglas/"],
       ["National Guard: The Utah Light Artillery", "https://www.nationalguard.mil/Resources/Image-Gallery/Historical-Paintings/Heritage-Series/Utah-Light-Artillery"],
       ["Historical Marker Database: Fort Douglas Cemetery", "https://www.hmdb.org/m.asp?m=223418"]
+    ]
+  },
+{
+    id: "utah-tech", pillar: "trade", site: "utah-tech", countries: ["376", "784"],
+    title: "Desert Tech in St. George",
+    dek: "After a Utah trade mission to Israel and the United Arab Emirates, Utah Tech University in St. George began hosting desert-agriculture startups with Israeli partners.",
+    body: [
+      "In September 2022, Governor Spencer Cox led a Utah trade mission to Israel and the United Arab Emirates, framed around innovation ecosystems and water management, two subjects desert states understand. By December 2023, the governor's office put total Utah–Israel trade above $170 million for 2022, and Utah water experts had visited Israel to study water-conserving innovation.",
+      "Trade missions usually leave photographs. This one left a program. In December 2023, Arieli Capital, Frontier RNG, Utah Tech University, and Israel's Haifa Group announced a START AgriTech program at Utah Tech in St. George, bringing startups in desert technology, water technology, regenerative agriculture, smart farming, plant health, and nutrition to Utah's own desert. Senate President J. Stuart Adams tied the program directly to the 2022 mission. It happened: eleven desert-agriculture startups came to St. George in April 2024, and the program returned for further cohorts split between St. George and Las Vegas in 2025 and 2026, with Utah Tech remaining a partner.",
+      "St. George is the first southern Utah city on this map for a reason that fits it: what a desert university has to trade with Israel and the Emirates is knowledge about growing things where water is scarce."
+    ],
+    sources: [
+      ["Governor of Utah: Cox meets Consul General of Israel (2023)", "https://governor.utah.gov/press/gov-cox-meets-with-israel-bachar-consul-general-of-israel/"],
+      ["Haifa Group: START AgriTech launched at Utah Tech", "https://www.haifa-group.com/haifa-blog/new-era-desert-technology-start-agritech-program-launched-utah-usa-arieli-capital-utah"],
+      ["BioUtah: Trade mission to Israel and the UAE", "https://bioutah.org/community_events/trade-mission-to-israel-and-the-united-arab-emirates/"]
     ]
   }
 );

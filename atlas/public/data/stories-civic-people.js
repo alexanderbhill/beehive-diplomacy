@@ -317,5 +317,51 @@ BD.stories.push(
       ["BYU RSC: The ten pioneering missionaries of the Sandwich Islands", "https://rsc.byu.edu/go-ye-all-world/ten-pioneering-missionaries-sandwich-islands-1850-54"],
       ["Church History: Hawaiʻi overview", "https://churchofjesuschrist.org/study/history/global-histories/hawaii/hi-overview"]
     ]
+  },
+{
+    id: "spice-kitchen", pillar: "civic", site: "spice-kitchen", countries: ["180", "729", "760", "862", "104"],
+    title: "The Kitchen on 2240 South",
+    dek: "In a Salt Lake commercial kitchen, refugee chefs turn home recipes into licensed Utah businesses.",
+    body: [
+      "Spice Kitchen Incubator began in 2013, after refugee community members asked the International Rescue Committee and Salt Lake County for help starting businesses, not only finding jobs. The answer was a commercial kitchen in Salt Lake City, with training, technical assistance, and affordable time on professional equipment, spread over a five-year incubation process.",
+      "The recipes carry the map. Participants have come from Congo, Sudan, Syria, Venezuela, Myanmar, Bhutan, Somalia, and Iraq, and the food follows them: sambusas, dumplings, and dishes Utah had never had a restaurant for. In fiscal 2024 the program supported 39 culinary entrepreneurs from 29 countries, with 31 active businesses, and one participant opened Shwe Letyar Sushi at Woodbine Food Hall, which the IRC calls Utah's only Burmese restaurant.",
+      "That same year, refugees arriving in Utah came from 23 countries, led by the Democratic Republic of Congo, Afghanistan, and Venezuela. Spice Kitchen is where some of them stop being newcomers in someone else's story and become the owners on the sign."
+    ],
+    sources: [
+      ["IRC: FY2024 Community Impact Report", "https://www.testrescue.org/sites/default/files/2025-06/FY24%20Annual%20Impact%20Report_FINAL-v2.pdf"],
+      ["Visit Utah: The spice of a new life", "https://www.visitutah.com/articles/the-spice-of-a-new-life"],
+      ["Next City: Cooking up opportunity in Salt Lake City", "https://nextcity.org/urbanist-news/cooking-up-opportunity-for-salt-lake-citys-refugee-population"]
+    ]
+  },
+  {
+    id: "bonneville", pillar: "civic", site: "bonneville", countries: ["036", "554", "392", "250", "826"],
+    title: "The Fastest Place on Earth",
+    dek: "Every August, racers from Australia, New Zealand, Japan, and Europe haul cars to the Bonneville Salt Flats to chase records on a thinning crust.",
+    body: [
+      "In 1947, members of the Southern California Timing Association negotiated with Utah officials for a place to run fast, and in August 1949 the first Bonneville Nationals Speed Trials ran on the salt west of Wendover. The course was the flattest, hardest, emptiest ground in America, and it has drawn the world ever since.",
+      "Speed Week, as the August meet is now called, is run largely by volunteers on federal land managed by the Bureau of Land Management. A recent pre-registration list included teams from Australia, Canada, France, Japan, New Zealand, Belgium, and the United Kingdom, all of them hauling cars across oceans to drive in a straight line on Utah salt. New Zealand's Burt Munro, who set records here into his seventies, became the most famous of them.",
+      "The salt is not what it was. Speed Week was cancelled in 2014 and 2015 because the crust had deteriorated, and the international track has shrunk from 13 miles to eight or less. Like the Great Salt Lake to the east, Bonneville is a Utah place whose world reputation depends on salt that is disappearing."
+    ],
+    sources: [
+      ["Bureau of Land Management: Bonneville SpeedWeek 2023", "https://www.blm.gov/blog/2023-08-11/bonneville-speedweek-2023-august-showers-bring-motor-power"],
+      ["Hot Rod: History of the Bonneville trophy", "https://www.hotrod.com/features/bonneville-hot-rod-trophy-history-fastest-land-speed-racers"],
+      ["SEMA: Speed Week cancelled, salt deteriorating (2015)", "https://www.sema.org/news-media/magazine/2015/40/speed-week-bonneville-salt-flats-cancelled-due-deteriorating-conditions"]
+    ]
+  },
+  {
+    id: "abravanel", pillar: "people", site: "abravanel-hall", countries: ["300", "756", "276", "250", "036"],
+    role: "Conductor", years: "1903–1993",
+    title: "Maurice Abravanel",
+    dek: "Born in Salonika and trained in Switzerland and Berlin, he conducted the Utah Symphony for thirty-two years and took it around the world.",
+    body: [
+      "Maurice Abravanel was born in Salonika, then in the Ottoman Empire, in 1903, to a Sephardic Jewish family of Spanish and Portuguese descent. He grew up in Switzerland, studied in Germany under Kurt Weill, worked in Paris in the 1930s, and conducted in Melbourne and Sydney before the war scattered his generation.",
+      "In 1947 he accepted a one-year contract with the young Utah Symphony. He stayed for more than three decades, building a regional orchestra in a state with no great concert hall, and made 111 recordings with it between 1952 and 1978. He led the orchestra on four international tours: to Europe in 1966, 1975, and 1977, and to South America in 1971, carrying the name of Utah to halls that had never heard it.",
+      "Symphony Hall opened in downtown Salt Lake City on September 14, 1979, just after he retired, so he never conducted in it. Salt Lake County announced in January 1993 that the hall would bear his name, and it was renamed Abravanel Hall that May, months before his death in September 1993: a Greek-born conductor's name on the side of a Utah building, which is exactly the kind of tie this atlas collects."
+    ],
+    sources: [
+      ["Utah History to Go: Maurice Abravanel", "https://historytogo.utah.gov/post/abravanel-maurice/"],
+      ["Utah Symphony: Abravanel Hall, a retrospective", "https://usuo.org/explore/2019/09/abravanel-hall-a-retrospective/"],
+      ["Milken Archive: Kaddish for Maurice Abravanel", "https://www.milkenarchive.org/music/volumes/view/symphonic-visions/work/kaddish-for-maurice-abravanel"]
+    ]
   }
 );

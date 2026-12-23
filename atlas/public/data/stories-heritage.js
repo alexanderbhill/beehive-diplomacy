@@ -364,5 +364,66 @@ BD.stories.push(
       ["TownLift: Park City's sports diplomacy", "https://townlift.com/2021/08/park-citys-prime-example-of-international-sports-diplomacy"],
       ["U.S. Ski & Snowboard: Center of Excellence", "https://usskiandsnowboard.org/news/ussa-center-excellence"]
     ]
+  },
+{
+    id: "krishna-temple", pillar: "culture", site: "krishna-temple", countries: ["356"],
+    title: "The Temple on the Hill",
+    dek: "A Rajasthani-style Krishna temple above Spanish Fork draws tens of thousands each spring for Holi, among the largest Festival of Colors celebrations in the country.",
+    body: [
+      "Spanish Fork already had one immigrant faith landmark, the Icelandic monument across town. In 2001 it gained another: the Sri Sri Radha Krishna Temple, a white lotus temple about 50 feet high on some 15 acres above the town, modeled on Kusum Sarovar in India. Its altars and marble deities came from India, including Jaipur marble, and its seven annual festivals run from Holi in the spring to Diwali in the fall.",
+      "Its Holi celebration predates the building: the temple dates the first Festival of Colors to 1995, while other accounts trace smaller Holi gatherings to 1989 and the public festival's growth from about 100 people in 1997. Either way, the celebration outgrew every expectation. Each spring, tens of thousands of people, most of them not Hindu and many of them students from Provo, gather in Spanish Fork to throw colored powder at one another in honor of spring and of Krishna. Color festivals modeled on it have since spread across the country.",
+      "Two small immigrant faiths, a century apart, ended up in the same Utah County town. The Icelanders built a lighthouse monument; the Krishnas built a temple that turned Holi into a Utah tradition."
+    ],
+    sources: [
+      ["Utah Krishnas: General information", "https://www.utahkrishnas.org/general-information/"],
+      ["Festivals in America: Holi Festival of Colors history", "https://www.festivalsinamerica.com/festival/holi-festival-of-colors-spanish-fork"],
+      ["The Christian Century: The temple in 2025", "https://www.christiancentury.org/print/pdf/node/44360"]
+    ]
+  },
+  {
+    id: "wat-buddhikaram", pillar: "culture", site: "wat-buddhikaram", countries: ["116"],
+    title: "Thirty Years in a Garage",
+    dek: "Cambodian refugees in West Valley City worshipped for decades in a converted garage, then raised the money to build Utah's only Cambodian Buddhist temple.",
+    body: [
+      "The first wave of Cambodian refugees settled in Utah in 1975, fleeing the Khmer Rouge. In 1991, Cambodian community leaders bought a house in West Valley City and made it Wat Buddhikaram, converting the garage into a sala chan, a prayer hall. The present temple organization dates its establishment to 2013, but for about thirty years, by the congregation's own count, that garage was the temple.",
+      "The congregation saved. Families raised some $700,000, and in June 2015 about sixty monks from around the world came to bless a new 4,000-square-foot temple on the site. Chief Abbot Sarith So, who had arrived in Salt Lake City in 2012 and was recognized as chief abbot in 2013, led a community that local reporting then put at about 300 families.",
+      "The temple is also a practice home for the Khemera Dance Troupe, founded in 2000, which teaches Cambodian dance to Utah-born children. It remains Utah's only Cambodian Buddhist temple: a garage, a savings account, and a generation of patience, made visible."
+    ],
+    sources: [
+      ["KSL via Buddhist Channel: New temple blessed (2015)", "https://www.buddhistchannel.tv/index/content/Kallyas/builder_front/content/content/newsite/index.php?id=65%2C12363%2C0%2C0%2C1%2C0"],
+      ["University of Utah Digital Library: Temple grand opening, 2015", "https://collections.lib.utah.edu/details?id=2355499"],
+      ["Utah Cambodian Community Buddhist Temple", "https://uccbt.org/"]
+    ]
+  },
+  {
+    id: "tibetan-hall", pillar: "culture", site: "tibetan-hall", countries: ["tibet", "356", "524"],
+    title: "Sixty Tibetans and a Hall",
+    dek: "About sixty Tibetan refugees reached Salt Lake City in the early 1990s under a special visa program; twenty-five years later they opened a community hall and welcomed the Dalai Lama to it.",
+    body: [
+      "Congress provided 1,000 immigrant visas for Tibetan refugees living in exile in India and Nepal, and Utah volunteers applied to be a host city. From 1991 to 1993, about sixty Tibetans arrived in Salt Lake City; the first fifty were housed in the Avenues, in housing lent by Intermountain Health Care. In 1992 they established the Utah Tibetan Association, and the community has since grown to about 400 people.",
+      "For roughly twenty-five years the association worked toward a home of its own. Monks dedicated the Utah Tibetan Community Hall in South Salt Lake on October 9, 2015, with former refugee coordinator Pema Chagzoetsang among the central organizers.",
+      "Eight months later, on June 22, 2016, the Dalai Lama visited the new hall, after a courtesy call on Latter-day Saint leaders, and was met by association president Lobsang Tsering. A community that began with sixty people and borrowed housing had built a hall fit for its spiritual leader, on a street in South Salt Lake."
+    ],
+    sources: [
+      ["Utah Tibetan Association: History & mission", "https://utahtibetanassociation.org/history-mission/"],
+      ["PBS Utah: Tibetans in Utah", "https://www.pbsutah.org/pbs-utah-productions/shows/tibetans-in-utah/"],
+      ["Dalai Lama office: Visit to Utah Tibetan Association, 2016", "https://www.dalailama.com/news/2016/his-holiness-the-dalai-lama-visits-utah-tibetan-association/amp"]
+    ]
+  },
+  {
+    id: "fijian-ward", pillar: "culture", site: "orem", countries: ["242", "776", "882", "554"],
+    title: "A Fijian Ward and a Rugby Team",
+    dek: "Utah's first Fijian-language ward opened in Orem in 2025, a few miles from a Herriman rugby team that carried Fijian, Tongan, Samoan, and New Zealand players before suspending operations.",
+    body: [
+      "In February 2025, Utah's first Fijian-language ward was organized in Orem. It meets as the Orem 18th Ward (Fijian), at 950 South 50 East, with Bishop Victor Narsimulu presiding. Chorister Kuini Radrodro has described a chapel filled to capacity every Sunday, and Primary president Marietta Maxon says the children learn not just the gospel, but also about their ancestors. That April the ward marked seventy years since the Church was established in Fiji, where nearly 22,000 Latter-day Saints worshipped in fifty congregations by 2019.",
+      "The same diaspora showed up at work on a rugby field in Herriman. The Utah Warriors' 2025 roster included Fijian international Tuvere Vugakoto, Tonga-born Amulone Ika and Saia Uhila, Samoan internationals Aki Seiuli and D'Angelo Leuila, and New Zealand international Liam Coltman. In November 2025 the club suspended operations and sat out the 2026 season, so the team half of this story is, for now, a memory; the ward half meets every Sunday at noon.",
+      "A ward in Orem and a team in Herriman are two institutions built by the same migration. One keeps the language in church; the other puts it on a scoreboard."
+    ],
+    sources: [
+      ["BYU Daily Universe: First Fijian ward established in Utah", "https://universe.byu.edu/metro/first-fijian-ward-established-in-utah"],
+      ["Church Newsroom: President Nelson in Fiji, 2019", "https://newsroom.churchofjesuschrist.org/article/president-nelson-pacific-ministry-2019-fiji"],
+      ["Americas Rugby News: Utah Warriors 2025 roster", "https://www.americasrugbynews.com/competitions/2025-major-league-rugby/mlr-2025-utah-warriors/"],
+      ["RugbyPass: Utah Warriors suspend operations (2025)", "https://www.rugbypass.com/news/mlr-down-to-six-teams-as-another-shuts-down-operations/"]
+    ]
   }
 );
