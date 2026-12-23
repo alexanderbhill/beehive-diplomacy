@@ -59,8 +59,7 @@ for(const [name,html] of [['index',indexHtml],['eat',eatHtml]]){
   assert.ok(!/Written by Alexander Hill/.test(html),name+': no Written by');
   assert.ok(html.includes('A project by Alexander Hill'),name+': project byline');
   assert.ok(!/utah-time|Mountain time/.test(html),name+': no clock');
-  assert.ok(!/Delicate Arch/.test(html),name+': no Delicate Arch');
-  assert.ok(html.includes('id="landmarks"')&&html.includes('STATE CAPITOL')&&html.includes('HILL AFB'),name+': landmark skyline');
+  assert.ok(!/landmarks/.test(html),name+': no landmark skyline');
 }
 const featured=[...appJs.matchAll(/\["(North America|South America|Europe|Africa|Asia|Oceania)","([a-z-]+)"/g)];
 assert.equal(featured.length,6,'six featured stories');
@@ -68,7 +67,8 @@ assert.deepEqual(new Set(featured.map(m=>m[1])),new Set(['North America','South 
 assert.ok(appJs.includes('Show on map')&&appJs.includes('Choose a place on the map'),'featured integrated into map panel');
 assert.ok(eatHtml.includes('id="hex-plate"')&&eatHtml.includes('id="cravings"'),'food hero plate + cravings');
 assert.ok(eatJs.includes('SYNONYMS')&&eatJs.includes('renderPlate'),'food synonyms + plate renderer');
-console.log('Revision checks passed: production feedback host, featured continents, removals, terminology hooks.');
+assert.ok(indexHtml.includes('src="/art/utah.webp"')&&indexHtml.includes('Delicate Arch'),'original splash panorama restored');
+console.log('Revision checks passed: production feedback host, featured continents, removals, terminology hooks, splash panorama.');
 
 // --- New stories (100 total; #8 Somali and #9 Sundance skipped by editor) ---
 {

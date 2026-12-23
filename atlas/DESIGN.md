@@ -24,19 +24,17 @@ meridian pair, an arched door, a horizon line, and one solid route arc ending
 in a dot. Two optical sizes: the header/footer symbol in `public/index.html`
 and `public/eat/index.html`, and a bolder simplified `public/favicon.svg`
 (teal `#102d3c` tile, honey `#f2b751` mark) that stays legible at 16px.
-Do not reintroduce Delicate Arch imagery; it is not representative of the
-stories' global connections.
+The splash keeps the original illustrated Utah panorama (Great Salt Lake,
+Wasatch Range, State Capitol, and Delicate Arch) at the editor's request.
 
 ## Splash and food hero
 
 - Splash: the moving globe (drag, keyboard, pause, reduced-motion aware)
-  rises over an original SVG skyline of places actually in the stories,
-  labeled left to right: Great Salt Lake, Promontory, Hill AFB, State
-  Capitol, Temple Square, Universities, and Park City. The same skyline
-  closes the footer. Data behind the choices: BYU/Missionary Training Center
-  (7 stories), Temple Square (6), State Capitol (5), Welfare Square,
-  University of Utah, and Provo (3 each), then Park City, Great Salt Lake,
-  Bingham Canyon, Promontory, Utah State, and others (2 each).
+  rises over the original illustrated panorama (`public/art/utah.webp`:
+  Great Salt Lake, the Wasatch Range, the Utah State Capitol, and Delicate
+  Arch), restored at the editor's request. The same panorama closes the
+  footer. Institution-forward copy and the story/place/country stats carry
+  the atlas's actual subject above it.
 - Food map: a hex plate — one hexagon per food place (63), colored by
   continent with counts in the legend — mirroring the globe's footprint.
   Discovery is craving-first (chips plus synonym search with match reasons),
