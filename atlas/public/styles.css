@@ -253,7 +253,7 @@ body.mode-utah .world-only, body.mode-world .utah-only { display: none !importan
 .topic[open] .t-count::after { transform: rotate(-135deg); margin-top: 4px; }
 .topic .index-grid { padding: 4px 18px 18px; }
 .index-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
-.card { text-align: left; background: var(--ink-3); border: 1px solid transparent; border-top: 3px solid var(--c); border-radius: 12px; padding: 13px 15px; }
+.card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; background: var(--ink-3); border: 1px solid transparent; border-top: 3px solid var(--c); border-radius: 12px; padding: 13px 15px; }
 .topic .card { --c: inherit; }
 .card:hover, .card:focus-visible { border-color: var(--line); border-top-color: var(--c); transform: translateY(-1px); }
 .card .eyebrow { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
@@ -261,7 +261,7 @@ body.mode-utah .world-only, body.mode-world .utah-only { display: none !importan
 .card p { color: var(--muted); font-size: 13px; margin: 0; }
 
 .people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
-.person { display: flex; gap: 14px; text-align: left; background: var(--ink-2); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.person { display: flex; align-items: flex-start; gap: 14px; text-align: left; background: var(--ink-2); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
 .person:hover, .person:focus-visible { border-color: #2E9C94; }
 .person .who strong { display: block; font: 600 16px/1.2 var(--serif); }
 .person .who small { display: block; color: #3FB8AF; font-size: 12px; margin: 2px 0 4px; font-weight: 600; }
