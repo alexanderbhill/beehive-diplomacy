@@ -1,4 +1,4 @@
-// Stories: State Government & Law, Trade & Resources, Defense & Security
+// Stories: Government, Trade, Security
 globalThis.BD = globalThis.BD || {};
 BD.stories = BD.stories || [];
 BD.stories.push(

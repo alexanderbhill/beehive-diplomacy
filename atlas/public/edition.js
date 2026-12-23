@@ -18,7 +18,7 @@
   });
   const credits=$('#credit-dialog');
   $('#show-credits').onclick=()=>{
-    document.getElementById('credit-list').innerHTML='<p>The bee-and-globe logo was supplied by Alexander Hill (generated image). Story plates and the food-map plate are original drawings for this atlas. The Utah panorama and the food illustration in the home-page band were created with generative AI. Globe relief and boundaries from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>'+
+    document.getElementById('credit-list').innerHTML='<p>The bee-and-globe logo was supplied by Alexander Hill (generated image). The Utah panorama and the food illustration in the home-page band were created with generative AI. Globe relief and boundaries from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.</p>'+
     Object.entries(EDITION_IMAGES).map(([kind,list])=>'<h3>'+(kind==='features'?'Story photographs':'Portraits')+'</h3>'+Object.entries(list).map(([id,x])=>
       `<div><img loading="lazy" src="/${kind}/${x.file}" alt=""><p>${x.name||x.alt}<br><a href="${x.source}" target="_blank" rel="noopener">${x.credit}</a> · ${x.licenseUrl?'<a target="_blank" rel="noopener" href="'+x.licenseUrl+'">'+x.license+'</a>':x.license}</p></div>`).join('')).join('');
     credits.showModal();credits.scrollTop=0;

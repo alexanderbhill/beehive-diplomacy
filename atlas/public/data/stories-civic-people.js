@@ -1,4 +1,4 @@
-// Stories: Nonprofits & Citizen Diplomacy, People
+// Stories: Diplomacy, People
 globalThis.BD = globalThis.BD || {};
 BD.stories = BD.stories || [];
 BD.stories.push(

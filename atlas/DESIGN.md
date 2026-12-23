@@ -8,10 +8,12 @@ uppercase eyebrows, and pill tags for continents and topics.
 
 ## Words
 
-- **Atlas** = the whole collection and site ("About this atlas", "an
-  interactive atlas").
-- **Map** = the interactive map, the world map, and the food map. Nav,
-  headings, and buttons that point at a map say "Map", never "Atlas".
+- **Atlas** = the whole collection and site ("an interactive atlas").
+- **Map** = the interactive map and the world map. Readers are not asked to
+  learn the atlas/map distinction; map copy stays to a heading and one line.
+- **The World Table** = the food directory at `/eat/` (not a map). Topics
+  are one word each: Government, Security, Trade, Faith, Education,
+  Heritage, Diplomacy, People.
 - Most stories are about **institutions** (a capitol, campus, congregation,
   base, business, or community). Copy leads with institutions; the People
   section profiles individual Utahns abroad.
@@ -32,21 +34,24 @@ Wasatch Range, State Capitol, and Delicate Arch) at the editor's request.
 - Splash: the moving globe (drag, keyboard, pause, reduced-motion aware)
   rises over the original illustrated panorama (`public/art/utah.webp`:
   Great Salt Lake, the Wasatch Range, the Utah State Capitol, and Delicate
-  Arch), restored at the editor's request. The same panorama closes the
-  footer. Institution-forward copy and the story/place/country stats carry
+  Arch), restored at the editor's request. The footer is the big wordmark
+  only, no panorama. Institution-forward copy and the story/place/country stats carry
   the atlas's actual subject above it.
-- Food map: a hex plate — one hexagon per food place (63), colored by
-  continent with counts in the legend — mirroring the globe's footprint.
-  Discovery is craving-first (chips plus synonym search with match reasons),
-  not a bare search box.
+- The World Table (`/eat/`): splash with the three-dishes illustration
+  (`public/art/table.webp`) and "Passport not required."; a directory of
+  restaurants and markets only, sortable by county or by country represented,
+  with continent/craving chips and a secondary synonym search. Licensed dish
+  photos are captioned as classics of the cuisine, not the kitchen's plate.
+  "A few places to try" holds at most one place per continent.
 
 ## Featured stories
 
-Exactly one featured story per inhabited continent, labeled with a continent
-pill, in west-to-east order: North America, South America, Europe, Africa,
-Asia, Oceania. The same six are integrated into the map panel's
-"Choose a place on the map" start state; "Show on map" flies to the Utah
-place, the title opens the story.
+Five featured stories chosen by the editor, in his order: Seoul Mates, The
+Night at the Bolshoi, Field Clinics in Rural Morocco, Doubling Their
+Weight, and The Tongan Capital of America. No continent labels. The same
+five are integrated into the map panel's start state; "Show on map" flies
+to the Utah place, the title opens the story. The Utah map zooms to 128×
+so dense Salt Lake City clusters separate.
 
 ## Images
 
@@ -56,8 +61,8 @@ place, the title opens the story.
   CC BY / CC BY-SA from Wikimedia Commons, the National Archives, the Library
   of Congress, and federal sources. Download and optimize locally; never
   hotlink, and never use AI-generated fake documentary photos.
-- Stories without a licensable photograph get a designed plate (pillar-colored
-  hexagon, dotted route, site name, and countries) in the drawer.
+- Stories and people without a licensable photograph get no image at all —
+  clean text layout, never a placeholder graphic or fake photo.
 
 ## Tokens
 
@@ -66,3 +71,6 @@ sky `#c4d9da`, sunset `#f7dfa8`, rust `#995025`, band `#f4efe3`.
 Dark: bg `#101c26`, text `#fff4dd`, honey `#f3bb62`, mark `#f2b751`.
 Topic and continent colors share one eight-hue set defined in
 `public/data/core.js` and `public/eat.js`.
+
+Theme follows the operating system (`prefers-color-scheme`); there is no
+light/dark toggle and no stored preference.

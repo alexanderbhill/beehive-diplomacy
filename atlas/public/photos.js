@@ -360,10 +360,18 @@ window.EDITION_IMAGES = {
     "eubank": {
       "file": "eubank.webp",
       "name": "Sharon Eubank",
-      "credit": "Ben P L, BYU Women’s Conference, 2018",
-      "source": "https://commons.wikimedia.org/wiki/File:Sister_Sharon_Eubank_%2840285934990%29.jpg",
+      "credit": "Ben P L, BYU Women’s Conference, 2018 (cropped)",
+      "source": "https://commons.wikimedia.org/wiki/File:Sisters_Sharon_Eubank_and_Reyna_I._Aburto_%2828220075418%29.jpg",
       "license": "CC BY-SA 2.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
+    },
+    "abravanel": {
+      "file": "abravanel.webp",
+      "name": "Maurice Abravanel",
+      "credit": "Santa Barbara News-Press, 1974 (cropped)",
+      "source": "https://commons.wikimedia.org/wiki/File:Maurice_Abrvanel_and_Judith_Blegen_1974.jpg",
+      "license": "Public domain (published without copyright notice)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
     },
     "cannon": {
       "file": "cannon.webp",

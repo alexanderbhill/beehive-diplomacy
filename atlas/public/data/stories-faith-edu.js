@@ -1,4 +1,4 @@
-// Stories: Church & Missionaries, Universities & Science
+// Stories: Faith, Education (plus The Best Linguist Competition, filed under Security)
 globalThis.BD = globalThis.BD || {};
 BD.stories = BD.stories || [];
 BD.stories.push(
@@ -96,7 +96,7 @@ BD.stories.push(
 
   // ================= UNIVERSITIES & SCIENCE =================
   {
-    id: "language-map", pillar: "edu", site: "byu", countries: ["156", "643", "364", "410", "604", "484", "250"],
+    id: "language-map", pillar: "defense", site: "byu", countries: ["156", "643", "364", "410", "604", "484", "250"],
     title: "The Best Linguist Competition",
     dek: "When Utah's linguist soldiers compete, the test languages read like a list of America's priorities.",
     body: [

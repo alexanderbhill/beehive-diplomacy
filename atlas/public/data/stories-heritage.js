@@ -1,4 +1,4 @@
-// Stories: Immigrants & Heritage
+// Stories: Heritage
 globalThis.BD = globalThis.BD || {};
 BD.stories = BD.stories || [];
 BD.stories.push(
@@ -370,9 +370,8 @@ BD.stories.push(
     title: "The Temple on the Hill",
     dek: "A Rajasthani-style Krishna temple above Spanish Fork draws tens of thousands each spring for Holi, among the largest Festival of Colors celebrations in the country.",
     body: [
-      "Spanish Fork already had one immigrant faith landmark, the Icelandic monument across town. In 2001 it gained another: the Sri Sri Radha Krishna Temple, a white lotus temple about 50 feet high on some 15 acres above the town, modeled on Kusum Sarovar in India. Its altars and marble deities came from India, including Jaipur marble, and its seven annual festivals run from Holi in the spring to Diwali in the fall.",
-      "Its Holi celebration predates the building: the temple dates the first Festival of Colors to 1995, while other accounts trace smaller Holi gatherings to 1989 and the public festival's growth from about 100 people in 1997. Either way, the celebration outgrew every expectation. Each spring, tens of thousands of people, most of them not Hindu and many of them students from Provo, gather in Spanish Fork to throw colored powder at one another in honor of spring and of Krishna. Color festivals modeled on it have since spread across the country.",
-      "Two small immigrant faiths, a century apart, ended up in the same Utah County town. The Icelanders built a lighthouse monument; the Krishnas built a temple that turned Holi into a Utah tradition."
+      "The Sri Sri Radha Krishna Temple rose above Spanish Fork in 2001: a white lotus temple about 50 feet high on some 15 acres above the town, modeled on Kusum Sarovar in India. Its altars and marble deities came from India, including Jaipur marble, and its seven annual festivals run from Holi in the spring to Diwali in the fall.",
+      "Its Holi celebration predates the building: the temple dates the first Festival of Colors to 1995, while other accounts trace smaller Holi gatherings to 1989 and the public festival's growth from about 100 people in 1997. Either way, the celebration outgrew every expectation. Each spring, tens of thousands of people, most of them not Hindu and many of them students from Provo, gather in Spanish Fork to throw colored powder at one another in honor of spring and of Krishna. Color festivals modeled on it have since spread across the country."
     ],
     sources: [
       ["Utah Krishnas: General information", "https://www.utahkrishnas.org/general-information/"],

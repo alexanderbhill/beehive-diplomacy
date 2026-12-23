@@ -1,9 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>try{var t=localStorage.getItem("bd-theme");if(!t)t="light";document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>Beehive Diplomacy — Utah in the World</title>
 <meta name="description" content="How Utah’s capitol, campuses, congregations, bases, businesses, and communities connect the state to the world — an interactive atlas, mapped place by place.">
 <meta name="robots" content="noindex, nofollow">
@@ -19,7 +18,7 @@
 <meta name="twitter:title" content="Beehive Diplomacy — Utah in the World">
 <meta name="twitter:description" content="How Utah’s institutions and communities connect the state to the world.">
 <meta name="twitter:image" content="/og-image.png">
-<meta name="theme-color" content="#fcfaf4">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfaf4"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101c26">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" as="font" href="/fonts/fraunces-latin-full-normal.woff2" type="font/woff2" crossorigin><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/journal.css">
 <link rel="preload" as="image" href="/art/atlas.webp"><link rel="preload" as="image" href="/art/utah.webp"></head>
@@ -32,13 +31,12 @@
   </defs>
 </svg>
 
-<a class="skip" href="#map-section">Skip to the map</a><header class="top"><a class="brand" href="/" aria-label="Beehive Diplomacy home"><img class="mark" src="/logo.webp" alt="" width="320" height="274"><span>Beehive Diplomacy</span></a>
- <nav class="nav" aria-label="Sections"><a href="#map-section">Map</a><button class="nav-topics" id="topics-btn" aria-expanded="false" aria-controls="menu">Stories <svg class="symbol down" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="#people-section">People</a><a href="/eat/" >Food map</a></nav>
+<a class="skip" href="#map-section">Skip to the map</a><header class="top"><a class="brand" href="/" aria-label="Beehive Diplomacy home"><img class="mark" src="/logo.webp" alt="" width="320" height="284"><span>Beehive Diplomacy</span></a>
+ <nav class="nav" aria-label="Sections"><a href="#map-section">Map</a><button class="nav-topics" id="topics-btn" aria-expanded="false" aria-controls="menu">Stories <svg class="symbol down" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><a href="#people-section">People</a><a href="/eat/">World Table</a></nav>
  <div class="top-actions"><button class="icon-btn" id="open-search" aria-label="Search stories, people, and places" title="Search stories, people, and places"><svg class="symbol magnifier" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
- <button class="icon-btn" id="theme" aria-label="Switch theme"><svg class="symbol moon" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9.4 9.4 0 1 1 11 3a7.2 7.2 0 0 0 10 10Z"/></svg><svg class="symbol sun" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
  <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg class="symbol hamburger" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button></div>
  <div class="menu" id="menu" hidden><div class="menu-inner">
- <div class="menu-links"><a href="#map-section">Map</a><a href="#stories">All stories</a><a href="#people-section">People</a><a href="/eat/">Food map</a><a href="#moments">Timeline</a></div><p class="menu-label">Stories by topic</p><div id="menu-topics"></div></div></div></header>
+ <div class="menu-links"><a href="#map-section">Map</a><a href="#stories">All stories</a><a href="#people-section">People</a><a href="/eat/">World Table</a><a href="#moments">Timeline</a></div><p class="menu-label">Stories by topic</p><div id="menu-topics"></div></div></div></header>
 <main>
 <section class="cover" aria-labelledby="cover-title">
  <div class="heavens" aria-hidden="true"></div>
@@ -57,11 +55,11 @@
  <div class="motion"><button id="motion" aria-label="Pause animation" title="Pause animation"><svg class="symbol pause" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="3" d="M8 5v14M16 5v14"/></svg><svg class="symbol play" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="m6 4 13 8-13 8Z"/></svg></button><button id="recenter" aria-label="Center on Utah" title="Center on Utah"><svg class="symbol home" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M1 12h4m14 0h4M12 1v4m0 14v4"/></svg></button></div>
 </section>
 <section id="featured" aria-labelledby="featured-title" class="band">
- <div class="section-head"><div><p class="overline small"><span></span>One from each continent</p><h2 id="featured-title">Featured stories</h2></div><div class="hair"></div><div class="turns" data-for="picks"><button class="icon-btn" id="prev-picks" aria-label="Previous stories" title="Previous stories"><svg class="symbol left" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="icon-btn" id="next-picks" aria-label="Next stories" title="Next stories"><svg class="symbol right" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div>
+ <div class="section-head"><div><h2 id="featured-title">Featured stories</h2></div><div class="hair"></div><div class="turns" data-for="picks"><button class="icon-btn" id="prev-picks" aria-label="Previous stories" title="Previous stories"><svg class="symbol left" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="icon-btn" id="next-picks" aria-label="Next stories" title="Next stories"><svg class="symbol right" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div>
  <div id="picks" class="rail"></div>
 </section>
 <section class="map-section" id="map-section" aria-label="Interactive map">
-  <div class="section-head"><div><p class="overline small"><span></span>The atlas · Interactive map</p><h2>Choose a place on the map</h2><p class="section-intro map-intro">The <b>atlas</b> is the whole collection of stories. This <b>map</b> is how you explore it: pick a hexagon in Utah, or switch to The World and start from a country.</p></div><div class="stats" id="stats"></div></div><div class="map-bar">
+  <div class="section-head"><div><h2>The map</h2><p class="section-intro map-intro">Pick a hexagon in Utah, or switch to The World and start from a country.</p></div><div class="stats" id="stats"></div></div><div class="map-bar">
     <div class="seg modes" role="tablist" aria-label="Map view">
       <button role="tab" aria-selected="true" data-mode="utah">Utah</button>
       <button role="tab" aria-selected="false" data-mode="world">The World</button>
@@ -95,20 +93,16 @@
  <div class="section-head"><h2 id="people-h">Utahns abroad</h2><div class="hair"></div><button id="all-people" class="line-link" aria-expanded="false" aria-controls="people">All 15 profiles</button></div>
  <div class="people-grid" id="people"></div>
 </section>
+<section class="supper"><div><h2>The World Table</h2><p>Find a new corner of the world without a plane ticket. Somali sambusas on Swaner Road, Tongan cooking on Redwood Road — Utah kitchens, markets, and gathering places from around the world.</p><a href="/eat/" class="solid"><svg class="symbol map" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5ZM9 3v15.5M15 5.5V21"/></svg>Explore The World Table</a></div><img loading="lazy" src="/art/table.webp" width="1050" height="700" alt="An illustrated table set with noodles, tacos and sambusas"></section>
 <section class="timeline-wrap" id="moments" aria-labelledby="moments-h">
  <div class="section-head"><h2 id="moments-h">Through the years</h2><div class="hair"></div><div class="turns" data-for="timeline"><button class="icon-btn" id="prev-timeline" aria-label="Previous years" title="Previous years"><svg class="symbol left" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="icon-btn" id="next-timeline" aria-label="Next years" title="Next years"><svg class="symbol right" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div>
  <div class="timeline" id="timeline"></div>
 </section>
-<section class="supper"><div><p class="overline"><span></span>The food map</p><h2>Passport not required</h2><p>Somali sambusas on Swaner Road, Tongan cooking on Redwood Road. Find a new corner of the world at one of 63 Utah kitchens, markets, and gathering places.</p><a href="/eat/" class="solid"><svg class="symbol map" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5ZM9 3v15.5M15 5.5V21"/></svg>Open the food map</a></div><img loading="lazy" src="/art/table.webp" width="1050" height="700" alt="An illustrated table set with noodles, tacos and sambusas"></section>
-<section class="method" id="method" aria-labelledby="method-title">
- <div><h2 id="method-title">About this atlas</h2><p>Most stories in this atlas are about institutions — a capitol, a campus, a congregation, a base, a business, or a community — and a smaller set profiles individual Utahns abroad. Alexander Hill traces those ties through public records, university and church histories, and local reporting. Each story links to its sources. Map locations are approximate.</p></div>
- <div class="actions"><button class="solid" data-open-feedback="suggestion">Suggest a story</button><button class="line-link" data-open-feedback="error">Report an error</button></div>
-</section>
 </main>
  <footer class="colophon">
-  <div class="endmark"><a class="brand" href="/" aria-label="Beehive Diplomacy home"><img class="mark" src="/logo.webp" alt="" width="320" height="274"><span>Beehive Diplomacy</span></a><p>A project by Alexander Hill</p><p>Salt Lake City, Utah</p></div>
+  <div class="endmark"><a class="brand" href="/" aria-label="Beehive Diplomacy home"><img class="mark" src="/logo.webp" alt="" width="320" height="284"><span>Beehive Diplomacy</span></a><p>A project by Alexander Hill</p></div>
   <div><h3>Explore</h3><a href="/#map-section">Utah map</a><a href="/#world">World map</a><a href="/#stories">Story archive</a><a href="/#people-section">People</a></div>
-  <div><h3>Discover</h3><a href="/eat/">Food map</a><a href="/#moments">Timeline</a><a href="/#method">About this atlas</a></div>
+  <div><h3>Discover</h3><a href="/eat/">World Table</a><a href="/#moments">Timeline</a></div>
   <div><h3>Contribute</h3><button data-open-feedback="suggestion">Suggest a story</button><button data-open-feedback="error">Report an error</button><a href="#top">Back to top</a></div>
   <div class="footnote"><span>Map data from Natural Earth, world-atlas and the U.S. Census Bureau via us-atlas.</span><button id="show-credits">Image credits</button></div>
   <div class="skyline" aria-hidden="true"><span>Beehive <i>Diplomacy</i></span></div>
@@ -155,6 +149,7 @@
 <script src="/data/stories-faith-edu.js"></script>
 <script src="/data/stories-heritage.js"></script>
 <script src="/data/stories-civic-people.js"></script>
+<script src="/data/stories-world-table.js"></script>
 <script src="/photos.js"></script><script src="/globe.js"></script><script src="/app.js"></script>
 <script src="/edition.js"></script></body>
 </html>

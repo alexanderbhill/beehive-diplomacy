@@ -1,82 +1,84 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>try{var t=localStorage.getItem("bd-theme");if(!t)t="light";document.documentElement.dataset.theme=t}catch(e){}</script>
-<title>Passport Not Required — Beehive Diplomacy</title>
-<meta name="description" content="A map of family kitchens, bakeries, markets, and cultural centers across Utah that bring the food and culture of other countries home.">
+<title>The World Table — Passport not required · Beehive Diplomacy</title>
+<meta name="description" content="Passport not required: a directory of Utah restaurants, bakeries, and markets cooking and selling the food of other countries, sorted by county or by the country each kitchen represents.">
 <meta name="robots" content="noindex, nofollow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Beehive Diplomacy">
-<meta property="og:title" content="Passport Not Required: eat your way around the world in Utah">
-<meta property="og:description" content="Family kitchens, bakeries, markets, and cultural centers across Utah, grouped by continent.">
-<meta property="og:image" content="/og-image.png">
+<meta property="og:title" content="The World Table: passport not required">
+<meta property="og:description" content="Utah restaurants, bakeries, and markets that bring the food of other countries home, sorted by county or by country.">
+<meta property="og:image" content="/art/table.webp">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#fcfaf4">
+<meta name="theme-color" content="#fcfaf4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101c26" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" as="font" href="/fonts/fraunces-latin-full-normal.woff2" type="font/woff2" crossorigin><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/journal.css">
+<link rel="preload" as="font" href="/fonts/fraunces-latin-full-normal.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="image" href="/art/table.webp">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/journal.css"><link rel="stylesheet" href="/eat.css">
 </head>
-<body id="top" class="mode-utah eat-page">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <pattern id="honeycomb" width="28" height="48.5" patternUnits="userSpaceOnUse" patternTransform="scale(0.6)">
-      <path d="M14 0 28 8.1v16.2L14 32.4 0 24.3V8.1zM14 32.4V48.5" fill="none" stroke="rgba(242,179,61,0.07)" stroke-width="1"/>
-    </pattern>
-  </defs>
-</svg>
-
-<a class="skip" href="#map-section">Skip to the map</a><header class="top"><a class="brand" href="/" aria-label="Beehive Diplomacy home"><img class="mark" src="/logo.webp" alt="" width="320" height="274"><span>Beehive Diplomacy</span></a>
- <nav class="nav" aria-label="Sections"><a href="/#map-section">Map</a><a href="/#stories">Stories</a><a href="/#people-section">People</a><a href="/eat/" aria-current=page>Food map</a></nav>
- <div class="top-actions"><button class="icon-btn" id="open-search" aria-label="Search the food guide" title="Search the food guide"><svg class="symbol magnifier" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
- <button class="icon-btn" id="theme" aria-label="Switch theme"><svg class="symbol moon" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9.4 9.4 0 1 1 11 3a7.2 7.2 0 0 0 10 10Z"/></svg><svg class="symbol sun" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
+<body id="top" class="eat-page">
+<a class="skip" href="#directory">Skip to the directory</a>
+<header class="top"><a class="brand" href="/" aria-label="Beehive Diplomacy home"><img class="mark" src="/logo.webp" alt="" width="320" height="284"><span>Beehive Diplomacy</span></a>
+ <nav class="nav" aria-label="Sections"><a href="/#map-section">Map</a><a href="/#stories">Stories</a><a href="/#people-section">People</a><a href="/eat/" aria-current="page">World Table</a></nav>
+ <div class="top-actions"><button class="icon-btn" id="open-search" aria-label="Search the directory" title="Search the directory"><svg class="symbol magnifier" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
  <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg class="symbol hamburger" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button></div>
  <div class="menu" id="menu" hidden><div class="menu-inner">
- <div class="menu-links"><a href="/#map-section">Map</a><a href="/#stories">All stories</a><a href="/#people-section">People</a><a href="/eat/">Food map</a><a href="/#moments">Timeline</a></div></div></div></header>
+ <div class="menu-links"><a href="/#map-section">Map</a><a href="/#stories">All stories</a><a href="/#people-section">People</a><a href="/eat/">World Table</a><a href="/#moments">Timeline</a></div></div></div></header>
 <main>
-<section class="supper food-cover"><div class="heavens" aria-hidden="true"></div><div class="food-copy"><p class="overline"><span></span>Utah food map</p><h1>Passport <i>not required</i></h1>
-<p>Start with a bakery, a family kitchen, or a market. Find the flavors of six continents in Utah, from Glendale to St. George.</p>
-<div class="cravings" id="cravings" role="group" aria-label="Browse by craving"></div><div class="find-food"><svg class="symbol magnifier" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg><input id="food-query" type="search" placeholder="Try sambusa, noodles, injera, tacos, a city…" aria-label="Search the food map" autocomplete="off"></div>
-<div class="stats" id="eat-stats"></div><div id="food-results" hidden></div>
-</div><figure class="hex-plate" id="hex-plate" aria-label="A plate of 63 hexagons, one for each place on the food map, colored by continent"></figure></section><section class="map-section" id="map-section" aria-label="Food map">
-  <div class="section-head"><div><p class="overline small"><span></span>The food map</p><h2>Choose a place on the map</h2></div><a class="line-link" href="#list-h">View the directory</a></div><div class="map-bar">
-    <div class="zooms">
-      <button class="ghost small" data-zoom="slv" aria-pressed="false"><span class="long">Zoom to the </span>Salt Lake Valley</button>
-      <button class="ghost small" data-zoom="uc" aria-pressed="false">Utah County</button>
-      <button class="ghost small" data-zoom="all" aria-pressed="true">Whole state</button>
-    </div>
+<section class="wt-cover" aria-labelledby="wt-title">
+  <div class="heavens" aria-hidden="true"></div>
+  <div class="wt-copy">
+    <p class="overline"><span></span>Beehive Diplomacy · A directory</p>
+    <h1 id="wt-title">The World <i>Table</i></h1>
+    <p class="wt-passport">Passport not required.</p>
+    <p class="wt-intro">Somali sambusas on Swaner Road, Tongan cooking on Redwood Road, Peruvian ceviche in West Valley. Utah&rsquo;s immigrant kitchens, bakeries, and markets set a table that reaches around the world &mdash; pull up a chair.</p>
+    <div class="stats wt-stats" id="eat-stats" aria-label="The World Table at a glance"></div>
+    <div class="wt-actions"><a class="solid" href="#directory">Browse the directory</a><a class="line-link" href="#try">A few places to try &darr;</a></div>
   </div>
-  <div class="chips" id="cont-chips" role="group" aria-label="Show one continent"></div>
-  <div class="stage">
-    <div class="map-wrap">
-      <svg id="map" aria-label="Map of places to eat. Every place is also listed below."></svg>
-      <div class="mag"><button class="icon-btn" id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg class="symbol plus" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg></button><button class="icon-btn" id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg class="symbol minus" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/></svg></button></div><div class="banner" id="banner" hidden></div>
-      <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
-      <div class="legend"><div class="row">Hexagon color = continent</div></div>
-    </div>
-    <aside class="panel" id="panel" aria-live="polite"></aside>
-  </div>
+  <figure class="wt-art"><img src="/art/table.webp" width="1050" height="700" alt="An illustrated table set with three dishes: tacos, a bowl of ramen, and sambusas, with a teapot" fetchpriority="high"></figure>
 </section>
 
-<section class="stories-section" aria-labelledby="list-h">
-  <h2 class="section-title" id="list-h">Every place, by continent</h2>
-  <p class="section-intro">Addresses and hours change. Check before you go, and if a place has closed or we missed a favorite, <a href="/#suggest">tell us</a>.</p>
-  <div class="accordions" id="eat-list"></div>
+<section class="wt-try" id="try" aria-labelledby="try-h">
+  <div class="section-head"><div><p class="overline small"><span></span>Where to start</p><h2 id="try-h">A few places to try</h2></div>
+  <p class="wt-try-note">One kitchen per continent, chosen to show the range of the table.</p></div>
+  <div class="wt-picks" id="wt-picks"></div>
 </section>
 
+<section class="wt-directory" id="directory" aria-labelledby="directory-h">
+  <div class="section-head"><div><p class="overline small"><span></span>The directory</p><h2 id="directory-h">Every place at the table</h2></div>
+  <p class="wt-try-note">Restaurants, bakeries, delis, and markets only. Addresses and hours change &mdash; check before you go, and if a place has closed or we missed a favorite, <a href="/#suggest">tell us</a>.</p></div>
+
+  <div class="wt-controls">
+    <div class="wt-sort" role="group" aria-label="Sort the directory">
+      <span class="wt-controls-label">Sort by</span>
+      <div class="seg" id="sort-seg">
+        <button type="button" data-sort="county" aria-pressed="true">County</button>
+        <button type="button" data-sort="country" aria-pressed="false">Country represented</button>
+      </div>
+    </div>
+    <label class="wt-search"><svg class="symbol magnifier" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg>
+      <input id="food-query" type="search" placeholder="Search a dish, country, or city&hellip;" aria-label="Search the directory" autocomplete="off"></label>
+  </div>
+  <div class="chips wt-chips" id="cont-chips" role="group" aria-label="Show one continent"></div>
+  <div class="cravings wt-cravings" id="cravings" role="group" aria-label="Browse by craving"></div>
+  <p class="wt-result" id="wt-result" role="status"></p>
+  <div id="eat-list"></div>
+  <noscript><p>Enable JavaScript to browse the directory, or start with the <a href="/#stories">stories</a> on the main atlas.</p></noscript>
+</section>
 </main>
- <footer class="colophon">
-  <div class="endmark"><a class="brand" href="/" aria-label="Beehive Diplomacy home"><img class="mark" src="/logo.webp" alt="" width="320" height="274"><span>Beehive Diplomacy</span></a><p>A project by Alexander Hill</p><p>Salt Lake City, Utah</p></div>
+
+<footer class="colophon wt-footer">
+  <div class="endmark"><a class="brand" href="/" aria-label="Beehive Diplomacy home"><img class="mark" src="/logo.webp" alt="" width="320" height="284"><span>Beehive Diplomacy</span></a><p>A project by Alexander Hill</p></div>
   <div><h3>Explore</h3><a href="/#map-section">Utah map</a><a href="/#world">World map</a><a href="/#stories">Story archive</a><a href="/#people-section">People</a></div>
-  <div><h3>Discover</h3><a href="/eat/">Food map</a><a href="/#moments">Timeline</a><a href="/#method">About this atlas</a></div>
+  <div><h3>Discover</h3><a href="/eat/">World Table</a><a href="/#moments">Timeline</a></div>
   <div><h3>Contribute</h3><a href="/#suggest">Suggest a place</a><a href="/#correction">Report an error</a><a href="#top">Back to top</a></div>
-  <div class="footnote"><span>Food guide compiled from Spice Kitchen Incubator, local guides and reporting. Locations are approximate.</span><button id="show-credits">Image credits</button></div>
-  <div class="skyline" aria-hidden="true"><span>Beehive <i>Diplomacy</i></span></div>
- </footer>
- <dialog id="credit-dialog"><div class="credit-title"><h2>Image credits</h2><button class="icon-btn" aria-label="Close credits">×</button></div><div id="credit-list"></div></dialog>
-<script src="/vendor/d3.min.js"></script>
-<script src="/vendor/topojson-client.min.js"></script>
+  <div class="footnote"><span>Directory compiled from Spice Kitchen Incubator, local guides, and reporting. Dish photographs show a classic of each cuisine, photographed elsewhere &mdash; not the listed kitchen&rsquo;s own plate.</span><button id="show-credits">Image credits</button></div>
+</footer>
+<dialog id="credit-dialog"><div class="credit-title"><h2>Image credits</h2><button class="icon-btn" id="credit-close" aria-label="Close credits">&times;</button></div><div id="credit-list"></div></dialog>
 <script src="/data/eats.js"></script>
-<script src="/photos.js"></script><script src="/eat.js"></script>
-<script src="/edition.js"></script></body>
+<script src="/eat.js"></script>
+</body>
 </html>

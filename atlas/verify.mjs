@@ -20,7 +20,7 @@ for(const page of Object.keys(routes)){
   assert.equal(response.status,200,page);
   const html=await response.text();
   assert.ok(html.includes('content="'+origin+page+'"'),page);
-  assert.ok(html.includes('id="map-section"'),page);
+  assert.ok(page==='/eat'||html.includes('id="map-section"'),page);
   assert.ok(!html.includes('data-editor-api="enabled"'));
   assert.ok(html.includes(page==='/eat'?'/eat.js':'/app.js'));
   assert.equal(html.match(/<meta property="og:title"/g).length,1);
@@ -62,25 +62,31 @@ for(const [name,html] of [['index',indexHtml],['eat',eatHtml]]){
   assert.ok(!/landmarks/.test(html),name+': no landmark skyline');
   assert.ok(html.includes('src="/logo.webp"')&&html.includes('href="/favicon.png"')&&!html.includes('favicon.svg'),name+': bee-globe logo + png favicon');
 }
-const featured=[...appJs.matchAll(/\["(North America|South America|Europe|Africa|Asia|Oceania)","([a-z-]+)"/g)];
-assert.equal(featured.length,6,'six featured stories');
-assert.deepEqual(new Set(featured.map(m=>m[1])),new Set(['North America','South America','Europe','Africa','Asia','Oceania']),'one featured story per inhabited continent');
-assert.ok(appJs.includes('Show on map')&&appJs.includes('Choose a place on the map'),'featured integrated into map panel');
-assert.ok(eatHtml.includes('id="hex-plate"')&&eatHtml.includes('id="cravings"'),'food hero plate + cravings');
-assert.ok(eatJs.includes('SYNONYMS')&&eatJs.includes('renderPlate'),'food synonyms + plate renderer');
+const featured=[...appJs.matchAll(/\["(asia-campus|choir|morocco|phalaropes|pacific)",/g)].map(m=>m[1]);
+assert.deepEqual(featured,['asia-campus','choir','morocco','phalaropes','pacific'],'five chosen featured stories in order');
+assert.ok(!/One from each continent|continent-tag|data-continent/.test(appJs+indexHtml),'no continent featured framing');
+assert.ok(appJs.includes('Show on map'),'featured integrated into map panel');
+assert.ok(eatHtml.includes('The World Table')&&eatHtml.includes('Passport not required'),'world table splash + passport line on food page');
+assert.ok(!/hex-plate|Food map|food map/.test(eatHtml+eatJs),'no food map / hex plate');
+assert.ok(eatJs.includes('SYNONYMS'),'food synonyms kept');
 assert.ok(indexHtml.includes('src="/art/utah.webp"')&&indexHtml.includes('Delicate Arch'),'original splash panorama restored');
-console.log('Revision checks passed: production feedback host, featured continents, removals, terminology hooks, splash panorama, bee-globe logo.');
+assert.ok(!/About this atlas|id="method"|#method/.test(indexHtml+eatHtml),'about section removed');
+assert.ok(!/Salt Lake City, Utah/.test(indexHtml+eatHtml),'no Salt Lake City, Utah under byline');
+assert.ok(!/id="theme"|bd-theme|data-theme/.test(indexHtml+eatHtml+appJs+eatJs),'no theme toggle / stored preference');
+assert.ok(indexHtml.includes('Find a new corner of the world without a plane ticket.')&&!indexHtml.includes('Passport not required'),'home food tagline, no passport line');
+assert.ok(indexHtml.indexOf('id="supper"')<indexHtml.indexOf('id="moments"'),'through the years under food section');
+console.log('Revision checks passed: feedback host, five featured, World Table, removals, splash panorama, bee-globe logo.');
 
-// --- New stories (100 total; #8 Somali and #9 Sundance skipped by editor) ---
+// --- New stories (102 total; #8 Somali and #9 Sundance skipped by editor) ---
 {
-  const dataFiles=['core','stories-gov-trade-defense','stories-faith-edu','stories-heritage','stories-civic-people'];
+  const dataFiles=['core','stories-gov-trade-defense','stories-faith-edu','stories-heritage','stories-civic-people','stories-world-table'];
   const sandbox={}; const BD={stories:[]}; sandbox.BD=BD;
   for(const f of dataFiles){
     const code=fsSync.readFileSync(new URL('./public/data/'+f+'.js',import.meta.url),'utf8');
     new Function('globalThis','BD',code)(sandbox,BD);
   }
-  assert.equal(BD.stories.length,100,'100 stories');
-  assert.equal(BD.sites.length,66,'66 Utah places');
+  assert.equal(BD.stories.length,102,'102 stories');
+  assert.equal(BD.sites.length,68,'68 Utah places');
   assert.equal(Object.keys(BD.countries).length,84,'84 country records');
   const ids=new Set(BD.stories.map(s=>s.id));
   for(const id of ['spice-kitchen','krishna-temple','phalaropes','moran-eye','middle-east-center','wat-buddhikaram','telescope-array','tibetan-hall','utah-tech','mongolia','pratt-chile','fijian-ward','bonneville','abravanel'])
@@ -94,5 +100,11 @@ console.log('Revision checks passed: production feedback host, featured continen
     assert.ok(BD.sites.some(x=>x.id===s.site),s.id+' site exists');
     for(const c of s.countries) assert.ok(BD.countries[c],s.id+' country '+c);
   }
-  console.log('New-story checks passed: 100 stories, 66 places, 84 countries, merges present, skips absent.');
+  for(const id of ['peace-gardens','cultural-celebration-center']) assert.ok(ids.has(id),'purple tile story '+id);
+  for(const p of Object.values(BD.pillars)) assert.ok(!/\s|&/.test(p.name),'one-word topic '+p.name);
+  assert.equal(BD.stories.find(s=>s.id==='language-map').pillar,'defense','linguist in Security');
+  assert.ok(!/Iceland/.test(BD.stories.find(s=>s.id==='krishna-temple').body.join(' ')),'krishna story has no Icelandic tangent');
+  const eatsCode=fsSync.readFileSync(new URL('./public/data/eats.js',import.meta.url),'utf8');
+  assert.ok(!/Around the world/.test(eatsCode),'no purple around-the-world food tiles');
+  console.log('New-story checks passed: 102 stories, 68 places, 84 countries, merges present, skips absent, one-word topics.');
 }

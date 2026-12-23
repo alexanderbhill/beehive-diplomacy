@@ -7,6 +7,7 @@ import './public/data/stories-faith-edu.js';
 import './public/data/stories-gov-trade-defense.js';
 import './public/data/stories-civic-people.js';
 import './public/data/stories-heritage.js';
+import './public/data/stories-world-table.js';
 const root=fileURLToPath(new URL('public/',import.meta.url));
 function walk(dir) {
   return fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
@@ -21,7 +22,7 @@ const {stories,sites,countries}=globalThis.BD;
 const routes={};
 routes['/']=['Utah in the World','How Utah’s capitol, campuses, congregations, bases, businesses, and communities connect the state to the world — an interactive atlas, mapped place by place.'];
 routes['/world']=['The World','Follow Utah’s international connections, country by country.'];
-routes['/eat']=['Passport Not Required','Find family kitchens, bakeries, markets, and community spaces across Utah on the food map.'];
+routes['/eat']=['The World Table: passport not required','Find a new corner of the world without a plane ticket — restaurants and markets across Utah, sorted by county or by the country the food represents.'];
 const slug=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 for(const s of stories)routes['/story/'+s.id]=[s.title,s.dek];
 for(const p of sites)routes['/site/'+p.id]=[p.name,p.place+' and the world.'];

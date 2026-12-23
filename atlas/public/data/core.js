@@ -7,18 +7,20 @@ BD.stories = BD.stories || [];
 
 // Categories. Each story belongs to exactly one. People is always listed last.
 BD.pillars = {
-  gov:     { name: "State Government & Law", short: "Government", color: "#4F96D8", desc: "What Utah's legislature, governors, and cities do on their own: laws, compacts, sister cities, and hosting the world." },
-  defense: { name: "Defense & Security", short: "Defense", color: "#D9603F", desc: "Bases, test ranges, Guard units, and the people who serve in them." },
-  trade:   { name: "Trade & Resources", short: "Trade", color: "#D49A1E", desc: "Exports, finance, minerals, and the businesses that carry Utah abroad." },
-  faith:   { name: "Church & Missionaries", short: "Church", color: "#D9708C", desc: "A Salt Lake–based church, its missionaries, its choir, and its aid." },
-  edu:     { name: "Universities & Science", short: "Universities", color: "#8C6FE0", desc: "Campuses abroad, research partners, language schools, and standards set in Utah." },
-  culture: { name: "Immigrants & Heritage", short: "Heritage", color: "#4FA83A", desc: "The people who came to Utah from abroad, the towns they built, and the history that ties Utah to their homelands." },
-  civic:   { name: "Nonprofits & Citizen Diplomacy", short: "Nonprofits", color: "#B84FB5", desc: "Volunteers, honorary consuls, and Utah nonprofits that build friendships without a government title." },
+  gov:     { name: "Government", short: "Government", color: "#4F96D8", desc: "What Utah's legislature, governors, and cities do on their own: laws, compacts, sister cities, and hosting the world." },
+  defense: { name: "Security", short: "Security", color: "#D9603F", desc: "Bases, test ranges, Guard units, and the people who serve in them." },
+  trade:   { name: "Trade", short: "Trade", color: "#D49A1E", desc: "Exports, finance, minerals, and the businesses that carry Utah abroad." },
+  faith:   { name: "Faith", short: "Faith", color: "#D9708C", desc: "A Salt Lake–based church, its missionaries, its choir, and its aid." },
+  edu:     { name: "Education", short: "Education", color: "#8C6FE0", desc: "Campuses abroad, research partners, language schools, and standards set in Utah." },
+  culture: { name: "Heritage", short: "Heritage", color: "#4FA83A", desc: "The people who came to Utah from abroad, the towns they built, and the history that ties Utah to their homelands." },
+  civic:   { name: "Diplomacy", short: "Diplomacy", color: "#B84FB5", desc: "Volunteers, honorary consuls, and Utah nonprofits that build friendships without a government title." },
   people:  { name: "People", short: "People", color: "#2E9C94", desc: "Utahns who made a difference abroad." }
 };
 
 // Places on the Utah map (approximate). `label` is the short name drawn on the map.
 BD.sites = [
+  { id: "peace-gardens", name: "International Peace Gardens", label: "Peace Gardens", place: "Salt Lake City", lon: -111.912, lat: 40.750 },
+  { id: "cultural-celebration", name: "Utah Cultural Celebration Center", label: "Cultural Celebration Center", place: "West Valley City", lon: -111.923, lat: 40.713 },
   { id: "capitol", name: "Utah State Capitol", place: "Salt Lake City", lon: -111.888, lat: 40.777 },
   { id: "temple-square", name: "Temple Square", place: "Salt Lake City", lon: -111.894, lat: 40.770 },
   { id: "welfare-square", name: "Welfare Square", place: "Salt Lake City", lon: -111.917, lat: 40.752 },

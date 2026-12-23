@@ -15,10 +15,41 @@ export const files=[
   "/data/stories-faith-edu.js",
   "/data/stories-gov-trade-defense.js",
   "/data/stories-heritage.js",
+  "/data/stories-world-table.js",
   "/data/utah.json",
   "/data/world-50m.json",
+  "/eat.css",
   "/eat.js",
   "/eat/index.html",
+  "/eats-photos/afghanistan.webp",
+  "/eats-photos/bosnia.webp",
+  "/eats-photos/caribbean.webp",
+  "/eats-photos/coffee.webp",
+  "/eats-photos/credits.json",
+  "/eats-photos/czech.webp",
+  "/eats-photos/dominican-republic.webp",
+  "/eats-photos/ethiopia.webp",
+  "/eats-photos/germany.webp",
+  "/eats-photos/greece.webp",
+  "/eats-photos/honduras-el-salvador.webp",
+  "/eats-photos/india.webp",
+  "/eats-photos/indonesia-malaysia.webp",
+  "/eats-photos/iraq.webp",
+  "/eats-photos/italy.webp",
+  "/eats-photos/japan.webp",
+  "/eats-photos/lebanon.webp",
+  "/eats-photos/mexico.webp",
+  "/eats-photos/middle-east.webp",
+  "/eats-photos/myanmar.webp",
+  "/eats-photos/nepal.webp",
+  "/eats-photos/peru.webp",
+  "/eats-photos/somalia.webp",
+  "/eats-photos/taiwan.webp",
+  "/eats-photos/thailand.webp",
+  "/eats-photos/tonga-samoa.webp",
+  "/eats-photos/uzbekistan.webp",
+  "/eats-photos/venezuela.webp",
+  "/eats-photos/vietnam.webp",
   "/edition.js",
   "/favicon.png",
   "/favicon.svg",
@@ -68,6 +99,7 @@ export const files=[
   "/logo.webp",
   "/og-image.png",
   "/photos.js",
+  "/portraits/abravanel.webp",
   "/portraits/benson.webp",
   "/portraits/cannon.webp",
   "/portraits/clark.webp",
@@ -97,8 +129,8 @@ export const routes={
     "Follow Utah’s international connections, country by country."
   ],
   "/eat": [
-    "Passport Not Required",
-    "Find family kitchens, bakeries, markets, and community spaces across Utah on the food map."
+    "The World Table: passport not required",
+    "Find a new corner of the world without a plane ticket — restaurants and markets across Utah, sorted by county or by the country the food represents."
   ],
   "/story/missionaries": [
     "Thirty Elders at the Hotel Roberts",
@@ -499,6 +531,22 @@ export const routes={
   "/story/fijian-ward": [
     "A Fijian Ward and a Rugby Team",
     "Utah's first Fijian-language ward opened in Orem in 2025, a few miles from a Herriman rugby team that carried Fijian, Tongan, Samoan, and New Zealand players before suspending operations."
+  ],
+  "/story/peace-gardens": [
+    "Twenty-Eight Gardens on the Jordan River",
+    "In Jordan Park, Utah's immigrant communities each keep a garden for the country they came from."
+  ],
+  "/story/cultural-celebration-center": [
+    "The City That Built a Hall for Its Cultures",
+    "West Valley City opened the Utah Cultural Celebration Center in 2003, and Mexico sent an Olmec head."
+  ],
+  "/site/peace-gardens": [
+    "International Peace Gardens",
+    "Salt Lake City and the world."
+  ],
+  "/site/cultural-celebration": [
+    "Utah Cultural Celebration Center",
+    "West Valley City and the world."
   ],
   "/site/capitol": [
     "Utah State Capitol",
