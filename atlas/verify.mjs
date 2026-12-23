@@ -37,3 +37,61 @@ assert.deepEqual(await (await test('/api/feedback',mock,'POST')).json(),{path:'/
 assert.equal(await (await test('/world',mock,'HEAD')).text(),'');
 console.log('Passed '+Object.keys(routes).length+' route checks and '+files.length+' file checks. Feedback forwarding verified with a local stand-in.');
 
+
+// --- Revision checks (offline; no production requests) ---
+import fsSync from 'node:fs';
+async function testHost(url,host,site=mock,method='GET'){return site.fetch(new Request('https://'+host+url,{method}),env,{})}
+for(const host of ['beehive.alexanderbhill.com','beehive-diplomacy.alexander-079.workers.dev','localhost']){
+  const html=await (await testHost('/',host)).text();
+  assert.ok(html.includes('data-editor-api="enabled"'),host+' enables feedback');
+  assert.deepEqual(await (await testHost('/api/feedback',host,mock,'POST')).json(),{path:'/api/feedback',method:'POST'},host+' forwards feedback');
+}
+{
+  const html=await (await testHost('/','preview.example.com')).text();
+  assert.ok(!html.includes('data-editor-api="enabled"'),'unknown host stays in preview mode');
+}
+const indexHtml=fsSync.readFileSync(new URL('./public/index.html',import.meta.url),'utf8');
+const eatHtml=fsSync.readFileSync(new URL('./public/eat/index.html',import.meta.url),'utf8');
+const appJs=fsSync.readFileSync(new URL('./public/app.js',import.meta.url),'utf8');
+const eatJs=fsSync.readFileSync(new URL('./public/eat.js',import.meta.url),'utf8');
+for(const [name,html] of [['index',indexHtml],['eat',eatHtml]]){
+  assert.ok(!/Get involved|get-involved/.test(html),name+': no Get involved');
+  assert.ok(!/Written by Alexander Hill/.test(html),name+': no Written by');
+  assert.ok(html.includes('A project by Alexander Hill'),name+': project byline');
+  assert.ok(!/utah-time|Mountain time/.test(html),name+': no clock');
+  assert.ok(!/Delicate Arch/.test(html),name+': no Delicate Arch');
+  assert.ok(html.includes('id="landmarks"')&&html.includes('STATE CAPITOL')&&html.includes('HILL AFB'),name+': landmark skyline');
+}
+const featured=[...appJs.matchAll(/\["(North America|South America|Europe|Africa|Asia|Oceania)","([a-z-]+)"/g)];
+assert.equal(featured.length,6,'six featured stories');
+assert.deepEqual(new Set(featured.map(m=>m[1])),new Set(['North America','South America','Europe','Africa','Asia','Oceania']),'one featured story per inhabited continent');
+assert.ok(appJs.includes('Show on map')&&appJs.includes('Choose a place on the map'),'featured integrated into map panel');
+assert.ok(eatHtml.includes('id="hex-plate"')&&eatHtml.includes('id="cravings"'),'food hero plate + cravings');
+assert.ok(eatJs.includes('SYNONYMS')&&eatJs.includes('renderPlate'),'food synonyms + plate renderer');
+console.log('Revision checks passed: production feedback host, featured continents, removals, terminology hooks.');
+
+// --- New stories (100 total; #8 Somali and #9 Sundance skipped by editor) ---
+{
+  const dataFiles=['core','stories-gov-trade-defense','stories-faith-edu','stories-heritage','stories-civic-people'];
+  const sandbox={}; const BD={stories:[]}; sandbox.BD=BD;
+  for(const f of dataFiles){
+    const code=fsSync.readFileSync(new URL('./public/data/'+f+'.js',import.meta.url),'utf8');
+    new Function('globalThis','BD',code)(sandbox,BD);
+  }
+  assert.equal(BD.stories.length,100,'100 stories');
+  assert.equal(BD.sites.length,66,'66 Utah places');
+  assert.equal(Object.keys(BD.countries).length,84,'84 country records');
+  const ids=new Set(BD.stories.map(s=>s.id));
+  for(const id of ['spice-kitchen','krishna-temple','phalaropes','moran-eye','middle-east-center','wat-buddhikaram','telescope-array','tibetan-hall','utah-tech','mongolia','pratt-chile','fijian-ward','bonneville','abravanel'])
+    assert.ok(ids.has(id),'new story '+id);
+  assert.ok(![...ids].some(id=>/somali|sundance/.test(id)),'skipped stories absent');
+  const hill=BD.stories.find(s=>s.id==='hill-afb');
+  assert.ok(hill.countries.includes('360')&&hill.body.join(' ').includes('Indonesia'),'Hill F-16 merge');
+  const mlm=BD.stories.find(s=>s.id==='mlm');
+  assert.ok(mlm.countries.includes('454')&&mlm.body.join(' ').includes('Mtalimanja'),'Nu Skin Malawi merge');
+  for(const s of BD.stories){
+    assert.ok(BD.sites.some(x=>x.id===s.site),s.id+' site exists');
+    for(const c of s.countries) assert.ok(BD.countries[c],s.id+' country '+c);
+  }
+  console.log('New-story checks passed: 100 stories, 66 places, 84 countries, merges present, skips absent.');
+}

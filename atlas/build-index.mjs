@@ -19,9 +19,9 @@ function walk(dir) {
 const files=walk(root).sort();
 const {stories,sites,countries}=globalThis.BD;
 const routes={};
-routes['/']=['Utah in the World','Stories of the people and places connecting Utah to the world.'];
+routes['/']=['Utah in the World','How Utah’s capitol, campuses, congregations, bases, businesses, and communities connect the state to the world — an interactive atlas, mapped place by place.'];
 routes['/world']=['The World','Follow Utah’s international connections, country by country.'];
-routes['/eat']=['Passport Not Required','Find family kitchens, bakeries, markets and community spaces across Utah.'];
+routes['/eat']=['Passport Not Required','Find family kitchens, bakeries, markets, and community spaces across Utah on the food map.'];
 const slug=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 for(const s of stories)routes['/story/'+s.id]=[s.title,s.dek];
 for(const p of sites)routes['/site/'+p.id]=[p.name,p.place+' and the world.'];

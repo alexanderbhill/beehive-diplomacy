@@ -49,19 +49,19 @@ export default attachAtlas(existing);
 - Visit `/`, `/world`, `/country/japan`, `/site/japantown`, `/story/halvorsen` and `/eat/`. Refresh each page. The adapter generates titles and sharing metadata for deep links.
 - Drag the globe. Press R while the globe has keyboard focus to cycle routes, Enter to read, Home to recenter, or Space to pause. Check that reduced motion starts paused.
 - Search for Japan, open a story, return to the map, and switch light and dark modes. Test a food search for “sambusa.”
-- On the private and local previews, suggestions stay in the form until a reader copies the note. The link opens the original editor’s form. Only the integrated Worker at `beehive-diplomacy.alexander-079.workers.dev` enables direct submissions to the existing `/api/feedback` handler. Confirm your handler returns JSON on success. If the deployment domain changes, update the host checks in `atlas.mjs` and `public/app.js`.
-- The production backend was unavailable for this package. The included verification script checks forwarding against an in-memory stand-in without sending any feedback. Confirm end-to-end delivery with the site's editor before release.
+- Direct submissions to `/api/feedback` are enabled on the production host `beehive.alexanderbhill.com`, on `beehive-diplomacy.alexander-079.workers.dev`, and on localhost previews, when the integrated Worker (with the feedback handler) is attached. Other hosts stay in copy-a-note preview mode. If the deployment domain changes, update the host allowlist in `atlas.mjs` and `public/app.js`.
+- The verification script checks forwarding against an in-memory stand-in without sending any feedback, including that the production host enables the form and unknown hosts do not.
 
 ### Maintain the edition
 
-- Edit story, location and food records in `public/data/`. The content and byline belong to the original Beehive Diplomacy project by Alexander Hill. Featured story introductions are in `public/app.js`.
+- Edit story, location and food records in `public/data/`. The content and byline belong to the original Beehive Diplomacy project by Alexander Hill. Featured story introductions (one per inhabited continent) are in `public/app.js`. Story photographs are recorded in `public/features/credits.json` and portraits in `public/portraits/credits.json`; `public/photos.js` is generated from those two files, so regenerate it after adding an image. Stories without a licensable photograph get an original designed plate in the drawer, never a fake photo.
 - Edit page layout in `public/index.html` and `public/eat/index.html`. The shared journal design is in `public/journal.css`, with the retained map and component styles in `public/styles.css`. The interactive sphere and elevated routes are in `public/globe.js`.
 - Run `node build-index.mjs` after adding assets or changing titles, routes or descriptions, then run `node verify.mjs` again. Keep `catalog.mjs` alongside `atlas.mjs`.
 - To roll back, restore the previous entry and assets configuration, then restore the prior release through the project's existing deployment process.
 
 ### Sources and reuse
 
-The footer links to the image sources and licenses. Corresponding records are in `public/portraits/credits.json`, `public/features/credits.json` and `public/photos.js`. Keep the photographer and license links with redistributed images. The two illustrations were created with generative AI. The globe uses Natural Earth shaded relief and world-atlas boundaries. The Utah map uses U.S. Census data via us-atlas. Font licenses appear in `public/fonts/`. D3 and TopoJSON license notices are included at the package root.
+The footer links to the image sources and licenses. Corresponding records are in `public/portraits/credits.json`, `public/features/credits.json` and `public/photos.js`. Keep the photographer and license links with redistributed images. The food illustration in the home-page band and the globe artwork were created with generative AI; the logo, landmark skyline, story plates, and food-map hex plate are original drawings. The globe uses Natural Earth shaded relief and world-atlas boundaries. The Utah map uses U.S. Census data via us-atlas. Font licenses appear in `public/fonts/`. D3 and TopoJSON license notices are included at the package root.
 
 [Cloudflare asset bindings](https://developers.cloudflare.com/workers/static-assets/binding/) · [HTML routing](https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/) · [Natural Earth](https://www.naturalearthdata.com/)
 

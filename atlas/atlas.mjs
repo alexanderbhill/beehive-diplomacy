@@ -2,7 +2,11 @@
 import {files,routes} from './catalog.mjs';
 const assetNames=new Set(files);
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const originalHost='beehive-diplomacy.alexander-079.workers.dev';
+// Hosts with the real feedback backend attached (entry-atlas.mjs passes
+// /api/feedback to src/worker.js, which enforces same-origin + honeypot).
+// Production is beehive.alexanderbhill.com; the workers.dev host and local
+// wrangler previews keep working. Any other host stays in copy-a-note mode.
+const editorHosts=new Set(['beehive.alexanderbhill.com','beehive-diplomacy.alexander-079.workers.dev','localhost','127.0.0.1']);
 export function attachAtlas(existing) {
   return {
     ...existing,
@@ -14,7 +18,7 @@ export function attachAtlas(existing) {
       if(reading && content) {
         const page=new URL(route==='/eat'?'/eat/index.html':'/index.html',url);
         const source=await env.ASSETS.fetch(new Request(page.href));
-        if(!source.ok)return new Response('Atlas template unavailable.',{status:503});
+        if(!source.ok)return new Response('Page unavailable.',{status:503});
         const title=escape(content[0]+' — Beehive Diplomacy'), desc=escape(content[1]);
         let html=(await source.text())
           .replace(/<title>.*?<\/title>/,()=>'<title>'+title+'</title>')
@@ -26,14 +30,14 @@ export function attachAtlas(existing) {
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
 <meta property="og:image" content="${url.origin}/og-image.png">
-<meta property="og:image:alt" content="An illustrated globe above the Wasatch Range and Delicate Arch">
+<meta property="og:image:alt" content="A globe with routes from Utah above the Great Salt Lake, Promontory, Hill Air Force Base, the State Capitol, Temple Square, Utah universities, and Park City">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${desc}">
 <meta name="twitter:image" content="${url.origin}/og-image.png">
 </head>`);
         // Only enable submissions on the designated host with a real backend.
-        if(existing && url.hostname===originalHost)html=html.replace('<html lang="en"','<html data-editor-api="enabled" lang="en"');
+        if(existing && editorHosts.has(url.hostname))html=html.replace('<html lang="en"','<html data-editor-api="enabled" lang="en"');
         return new Response(request.method==='HEAD'?null:html,{headers:{
           'content-type':'text/html; charset=utf-8','x-robots-tag':'noindex, nofollow',
           'cache-control':'public, max-age=300','x-content-type-options':'nosniff',
