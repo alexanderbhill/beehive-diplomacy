@@ -18,12 +18,12 @@ uppercase eyebrows, and pill tags for continents and topics.
 
 ## Logo
 
-Original hive-globe mark: a pointy-top hexagon (honeycomb cell and map
-hexagon), a solid beehive dome whose bands double as globe latitudes with a
-meridian pair, an arched door, a horizon line, and one solid route arc ending
-in a dot. Two optical sizes: the header/footer symbol in `public/index.html`
-and `public/eat/index.html`, and a bolder simplified `public/favicon.svg`
-(teal `#102d3c` tile, honey `#f2b751` mark) that stays legible at 16px.
+Bee-and-globe mark supplied by the editor (generated image, teal/gold vintage
+globe with a gold orbit ring and a detailed bee): `public/logo.webp`
+(320px, transparent, trimmed) in header/footer on both pages; favicon is a
+tight globe-and-bee crop (`public/favicon.png` 64px, `apple-touch-icon.png`
+180px on cream) chosen over the full mark for legibility at 16px. The old
+hive-globe SVG symbol and `favicon.svg` are no longer referenced.
 The splash keeps the original illustrated Utah panorama (Great Salt Lake,
 Wasatch Range, State Capitol, and Delicate Arch) at the editor's request.
 

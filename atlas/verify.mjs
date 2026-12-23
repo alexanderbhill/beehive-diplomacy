@@ -60,6 +60,7 @@ for(const [name,html] of [['index',indexHtml],['eat',eatHtml]]){
   assert.ok(html.includes('A project by Alexander Hill'),name+': project byline');
   assert.ok(!/utah-time|Mountain time/.test(html),name+': no clock');
   assert.ok(!/landmarks/.test(html),name+': no landmark skyline');
+  assert.ok(html.includes('src="/logo.webp"')&&html.includes('href="/favicon.png"')&&!html.includes('favicon.svg'),name+': bee-globe logo + png favicon');
 }
 const featured=[...appJs.matchAll(/\["(North America|South America|Europe|Africa|Asia|Oceania)","([a-z-]+)"/g)];
 assert.equal(featured.length,6,'six featured stories');
@@ -68,7 +69,7 @@ assert.ok(appJs.includes('Show on map')&&appJs.includes('Choose a place on the m
 assert.ok(eatHtml.includes('id="hex-plate"')&&eatHtml.includes('id="cravings"'),'food hero plate + cravings');
 assert.ok(eatJs.includes('SYNONYMS')&&eatJs.includes('renderPlate'),'food synonyms + plate renderer');
 assert.ok(indexHtml.includes('src="/art/utah.webp"')&&indexHtml.includes('Delicate Arch'),'original splash panorama restored');
-console.log('Revision checks passed: production feedback host, featured continents, removals, terminology hooks, splash panorama.');
+console.log('Revision checks passed: production feedback host, featured continents, removals, terminology hooks, splash panorama, bee-globe logo.');
 
 // --- New stories (100 total; #8 Somali and #9 Sundance skipped by editor) ---
 {

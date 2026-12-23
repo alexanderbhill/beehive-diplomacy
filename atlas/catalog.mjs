@@ -2,6 +2,7 @@
 export const files=[
   "/_headers",
   "/app.js",
+  "/apple-touch-icon.png",
   "/art/atlas.webp",
   "/art/home.webp",
   "/art/paper.svg",
@@ -19,6 +20,7 @@ export const files=[
   "/eat.js",
   "/eat/index.html",
   "/edition.js",
+  "/favicon.png",
   "/favicon.svg",
   "/features/abravanel.webp",
   "/features/asia-campus.webp",
@@ -63,6 +65,7 @@ export const files=[
   "/globe.js",
   "/index.html",
   "/journal.css",
+  "/logo.webp",
   "/og-image.png",
   "/photos.js",
   "/portraits/benson.webp",
