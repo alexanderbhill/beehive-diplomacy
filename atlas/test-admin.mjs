@@ -170,7 +170,10 @@ if (!password) {
         bodyHtml: '<p>Hi <script>alert(1)</script><b onclick="steal()">bold</b> ' +
           '<a href="javascript:alert(1)">bad link</a> ' +
           '<a href="https://example.com/x">good link</a> ' +
-          '<img src=x onerror=alert(1)><em>italics</em></p>',
+          '<img src=x onerror=alert(1)><em>italics</em></p>' +
+          '<figure><img src="/api/photo/abc-123" alt="Airlift" onerror="steal()">' +
+          '<figcaption>Caption <a href="https://example.com/src">source</a></figcaption></figure>' +
+          '<img src="https://evil.example/x.jpg">',
         hidden: false,
       },
       'story-b': { hidden: true },
@@ -200,9 +203,13 @@ if (!password) {
 
   const pub = await (await call(req('/api/content'))).json();
   const html = pub.stories['story-a'].bodyHtml;
-  check('stored bodyHtml sanitized (no script/onclick/javascript:/img)',
+  check('stored bodyHtml sanitized (no script/onclick/javascript:/external img)',
     !html.includes('<script') && !html.includes('alert') && !html.includes('onclick') &&
-    !html.includes('javascript:') && !html.includes('<img'), html);
+    !html.includes('javascript:') && !html.includes('evil.example') &&
+    !html.includes('src=x'), html);
+  check('in-article figure/img from own photo route kept',
+    html.includes('<figure><img src="/api/photo/abc-123" alt="Airlift" loading="lazy">' +
+      '<figcaption>Caption <a href="https://example.com/src" rel="noopener">source</a></figcaption></figure>'), html);
   check('stored bodyHtml keeps allowed markup + rel=noopener',
     html.includes('<b>bold</b>') && html.includes('<em>italics</em>') &&
     html.includes('<a href="https://example.com/x" rel="noopener">good link</a>'), html);

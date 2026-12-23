@@ -124,10 +124,14 @@ const clientIp = (request) =>
   'unknown';
 
 // ---------- HTML sanitizer ----------
-// Allowlist: b, strong, i, em, a[href], br, p. Everything else is stripped,
-// including event attributes; script/style/etc. lose their contents too.
+// Allowlist: b, strong, i, em, a[href], br, p, figure, figcaption, and
+// img[src] where src is restricted to our own photo routes (admin uploads
+// /api/photo/<id> or built-in /features|portraits|eats-photos assets), so
+// articles can carry in-body photos with captions. Everything else is
+// stripped, including event attributes; script/style/etc. lose contents.
 
-const ALLOWED_TAGS = new Set(['b', 'strong', 'i', 'em', 'a', 'br', 'p']);
+const ALLOWED_TAGS = new Set(['b', 'strong', 'i', 'em', 'a', 'br', 'p', 'figure', 'figcaption', 'img']);
+const IMG_SRC_RE = /^\/(api\/photo\/[A-Za-z0-9-]{1,64}|(features|portraits|eats-photos|art)\/[A-Za-z0-9._-]{1,120})$/;
 const DROP_CONTENT_TAGS = new Set([
   'script', 'style', 'iframe', 'object', 'embed', 'textarea', 'title',
   'noscript', 'svg', 'math', 'form', 'button', 'select', 'option',
@@ -183,6 +187,18 @@ export function sanitizeHtml(input) {
     if (dropDepth || !ALLOWED_TAGS.has(name)) continue; // strip tag, keep text
     if (name === 'br') {
       if (!closing) out += '<br>';
+      continue;
+    }
+    if (name === 'img') {
+      if (!closing) {
+        const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+        const src = srcMatch ? decodeEntities(srcMatch[1] ?? srcMatch[2] ?? srcMatch[3]).trim() : '';
+        if (IMG_SRC_RE.test(src)) {
+          const altMatch = attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+          const alt = altMatch ? decodeEntities(altMatch[1] ?? altMatch[2] ?? '').slice(0, 300) : '';
+          out += `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy">`;
+        }
+      }
       continue;
     }
     if (closing) {
