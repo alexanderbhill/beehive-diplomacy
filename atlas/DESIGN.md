@@ -82,8 +82,8 @@ within about a minute.
 
 ## Admin mode and analytics
 
-`/admin` is a password-protected editor (password held by the editor; only
-its SHA-256 hash is in `atlas/admin.mjs`). It can reorder featured stories,
+`/admin` is the editor. It opens from alexanderbhill.com/admin, which signs you
+in with a one-time pass; there is no password in this repository. It can reorder featured stories,
 edit story/person/restaurant text with bold/italic/links, replace photos and
 captions, hide or add stories, people, and restaurants, and view analytics.
 Topic (one-word list), Utah place, and countries are editable for every

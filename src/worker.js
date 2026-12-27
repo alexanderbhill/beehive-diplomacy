@@ -1,7 +1,7 @@
 // Beehive Diplomacy Worker
 // - Serves index.html with per-page titles and preview tags for shared links (/story/…, /country/…, /site/…)
 // - Tells search engines not to index the site
-// - Accepts suggestions and error reports at POST /api/feedback and stores them in KV
+// - Passes suggestions and error reports at POST /api/feedback to the inbox at alexanderbhill.com/admin
 import "../public/data/core.js";
 import "../public/data/stories-gov-trade-defense.js";
 import "../public/data/stories-faith-edu.js";
@@ -65,37 +65,17 @@ async function servePage(request, env, url) {
 }
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "X-Robots-Tag": "noindex" } });
-const clip = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 
-async function feedback(request, env) {
-  if (!env.FEEDBACK) return json({ error: "Feedback storage isn't set up yet." }, 503);
+// The form now sends straight to the inbox at alexanderbhill.com/admin. This passes along anything sent from a page
+// someone still had open from before.
+async function feedback(request) {
   const origin = request.headers.get("Origin");
   if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Not allowed." }, 403);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Couldn't read the form." }, 400); }
-  if (body.website) return json({ ok: true }); // honeypot: bots fill hidden fields
-  const message = clip(body.message, 4000);
-  if (message.length < 5) return json({ error: "Please write a little more in your note." }, 400);
-  const email = clip(body.email, 200);
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "That email address doesn't look right." }, 400);
-
-  // Light rate limit: 8 notes per hour per address
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const rlKey = `rl:${ip}`;
-  const used = parseInt(await env.FEEDBACK.get(rlKey) || "0", 10);
-  if (used >= 8) return json({ error: "You've sent several notes in the last hour." }, 429);
-  await env.FEEDBACK.put(rlKey, String(used + 1), { expirationTtl: 3600 });
-
-  const now = new Date();
-  const kind = body.kind === "error" ? "error" : "suggestion";
-  const record = {
-    kind, message, context: clip(body.context, 200), source: clip(body.source, 500),
-    name: clip(body.name, 120), email, page: clip(body.page, 300),
-    receivedAt: now.toISOString(), country: request.cf?.country || ""
-  };
-  const key = `${kind}:${now.toISOString()}:${crypto.randomUUID().slice(0, 8)}`;
-  await env.FEEDBACK.put(key, JSON.stringify(record, null, 2), { metadata: { kind, context: record.context.slice(0, 80) } });
-  return json({ ok: true });
+  const res = await fetch("https://alexanderbhill.com/api/contact", { method: "POST", headers: { "content-type": "application/json", Origin: "https://beehive.alexanderbhill.com" },
+    body: JSON.stringify({ ...body, kind: body.kind === "error" ? "Error report" : "Suggestion" }) });
+  return json(await res.json().catch(() => ({ error: "Your note didn't send. Try again in a few minutes." })), res.status);
 }
 
 export default {
@@ -103,7 +83,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/api/feedback") {
       if (request.method !== "POST") return json({ error: "Use POST." }, 405);
-      return feedback(request, env);
+      return feedback(request);
     }
     if (request.method === "GET" || request.method === "HEAD") {
       if (url.pathname === "/" || url.pathname === "/index.html" || /^\/(story|country|site)\/[\w-]+\/?$/.test(url.pathname) || /^\/world\/?$/.test(url.pathname)) {

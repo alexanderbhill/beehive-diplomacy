@@ -1,21 +1,17 @@
 // Beehive Diplomacy admin backend: content overrides, photo uploads,
-// first-party analytics, and password login. Runs in Cloudflare Workers
+// first-party analytics, and sign-in through alexanderbhill.com/admin. Runs in Cloudflare Workers
 // (and Node >= 18 for tests); uses only fetch/crypto globals.
 //
 // Storage: the existing FEEDBACK KV binding, key prefixes:
 //   adm:content        JSON content overrides (see defaultContent)
 //   adm:photo:<id>     uploaded image bytes, metadata {contentType}
-//   adm:rl:<ip>        failed-login counter {count, firstAt}
+//   adm:session:<hash> a signed-in editor, expires by itself
 //   an:day:<YYYY-MM-DD> daily analytics aggregate (UTC)
-//
-// Only the SHA-256 hex hash of the admin password is stored here.
 
-// SHA-256 hex of the admin password (plaintext is never stored).
-const PW_HASH = 'd98f3df7b3d42088f1a0daec1d9db93d6fbac99c93351756b9fede2b39157fca';
-
+// Signing in happens on alexanderbhill.com/admin, which opens /admin?ticket=… with a one-time pass. The pass is
+// checked with that site and traded for a session kept in KV.
+const HUB = 'https://alexanderbhill.com';
 const SESSION_MAX_AGE = 604800; // 7 days, seconds
-const LOGIN_MAX_FAILURES = 10; // per hour per IP
-const LOGIN_WINDOW_MS = 3600_000;
 const CONTENT_MAX_BYTES = 900_000;
 const BODY_HTML_MAX = 50_000;
 const PHOTO_MAX_BYTES = 2.5 * 1024 * 1024;
@@ -48,23 +44,6 @@ async function sha256Hex(text) {
   return hex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
 }
 
-// Signing key derived from the password hash, so changing the password
-// invalidates every outstanding session.
-let signingKeyPromise = null;
-function signingKey() {
-  if (!signingKeyPromise) {
-    signingKeyPromise = crypto.subtle
-      .digest('SHA-256', enc.encode('beehive-admin-session:' + PW_HASH))
-      .then((raw) => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']));
-  }
-  return signingKeyPromise;
-}
-
-async function hmacHex(message) {
-  const key = await signingKey();
-  return hex(await crypto.subtle.sign('HMAC', key, enc.encode(message)));
-}
-
 // Constant-time-ish string comparison (lengths are not secret here).
 function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -75,16 +54,15 @@ function safeEqual(a, b) {
 
 // ---------- session ----------
 
-async function makeSession() {
-  const exp = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE;
-  const sig = await hmacHex(String(exp));
-  const token = `${exp}.${sig}`;
-  return { token, csrf: await csrfFor(token) };
+async function makeSession(env) {
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.FEEDBACK.put(`adm:session:${await sha256Hex(token)}`, '1', { expirationTtl: SESSION_MAX_AGE });
+  return token;
 }
 
-// CSRF token is derived from the session token; it is handed to the admin
-// UI at login / via /api/admin/me and must come back in the x-csrf header.
-const csrfFor = (token) => hmacHex('csrf:' + token);
+// CSRF token is derived from the session token, handed to the admin UI by
+// /api/admin/me, and must come back in the x-csrf header.
+const csrfFor = (token) => sha256Hex('csrf:' + token);
 
 function cookieValue(request, name) {
   const header = request.headers.get('cookie') || '';
@@ -96,21 +74,16 @@ function cookieValue(request, name) {
 }
 
 // Returns {token, csrf} for a valid bd_admin cookie, else null.
-// Sessions are stateless (exp + HMAC); logout clears the cookie.
-async function session(request) {
+async function session(request, env) {
   const token = cookieValue(request, 'bd_admin');
-  if (!token) return null;
-  const dot = token.indexOf('.');
-  if (dot <= 0) return null;
-  const exp = Number(token.slice(0, dot));
-  if (!Number.isInteger(exp) || exp <= Math.floor(Date.now() / 1000)) return null;
-  if (!safeEqual(token.slice(dot + 1), await hmacHex(String(exp)))) return null;
+  if (!token || !/^[0-9a-f]{64}$/.test(token) || !env.FEEDBACK) return null;
+  if (!(await env.FEEDBACK.get(`adm:session:${await sha256Hex(token)}`))) return null;
   return { token, csrf: await csrfFor(token) };
 }
 
 // Auth gate for writes: 401 unauthenticated, 403 bad/missing CSRF.
-async function requireAuth(request, { csrf = false } = {}) {
-  const s = await session(request);
+async function requireAuth(request, env, { csrf = false } = {}) {
+  const s = await session(request, env);
   if (!s) return { response: err(401, 'Not signed in.') };
   if (csrf && !safeEqual(request.headers.get('x-csrf') || '', s.csrf)) {
     return { response: err(403, 'Bad CSRF token.') };
@@ -451,12 +424,26 @@ function cleanContent(input) {
 
 async function serveAdminPage(request, env, url) {
   if (!env.ASSETS) return err(503, 'Admin page unavailable.');
+  const ticket = url.searchParams.get('ticket');
+  if (ticket && request.method === 'GET') {
+    const res = await fetch(`${env.HUB_URL || HUB}/api/ticket`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket, site: 'beehive' }),
+    });
+    if (res.ok && (await res.json()).ok === true) {
+      return new Response(null, { status: 302, headers: {
+        location: '/admin', 'cache-control': 'no-store',
+        'set-cookie': `bd_admin=${await makeSession(env)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}`,
+      } });
+    }
+  }
+  if (!(await session(request, env))) return new Response(null, { status: 302, headers: { location: `${HUB}/admin#beehive`, 'cache-control': 'no-store' } });
   const source = await env.ASSETS.fetch(new Request(new URL('/admin.html', url).href));
   if (!source.ok) return err(503, 'Admin page unavailable.');
   const headers = new Headers(source.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
   headers.set('x-robots-tag', 'noindex, nofollow');
-  headers.set('cache-control', 'no-cache');
+  headers.set('cache-control', 'no-store');
+  headers.set('content-security-policy', `frame-ancestors ${HUB}`);
   return new Response(request.method === 'HEAD' ? null : source.body, { status: 200, headers });
 }
 
@@ -484,7 +471,7 @@ async function getContent(env) {
 }
 
 async function putContent(request, env) {
-  const auth = await requireAuth(request, { csrf: true });
+  const auth = await requireAuth(request, env, { csrf: true });
   if (auth.response) return auth.response;
   if (!env.FEEDBACK) return err(503, 'Content storage is not set up.');
   const text = await request.text();
@@ -502,55 +489,14 @@ async function putContent(request, env) {
   return json({ ok: true });
 }
 
-async function login(request, env) {
-  let body;
-  try { body = await request.json(); } catch { return err(400, 'Body must be JSON.'); }
-  if (!isPlainObject(body) || typeof body.password !== 'string') {
-    return err(400, 'Expected {password}.');
-  }
-  const kv = env.FEEDBACK;
-  const rlKey = `adm:rl:${clientIp(request)}`;
-  let failures = null;
-  if (kv) {
-    try { failures = JSON.parse((await kv.get(rlKey)) || 'null'); } catch { failures = null; }
-    if (failures && Date.now() - failures.firstAt >= LOGIN_WINDOW_MS) failures = null;
-    if (failures && failures.count >= LOGIN_MAX_FAILURES) {
-      return err(429, 'Too many failed attempts. Try again in an hour.');
-    }
-  }
-  const candidate = await sha256Hex(body.password);
-  if (!safeEqual(candidate, PW_HASH)) {
-    if (kv) {
-      const record = failures
-        ? { count: failures.count + 1, firstAt: failures.firstAt }
-        : { count: 1, firstAt: Date.now() };
-      await kv.put(rlKey, JSON.stringify(record), { expirationTtl: 3600 });
-    }
-    return err(401, 'Wrong password.');
-  }
-  if (kv && failures) await kv.delete(rlKey);
-  const { token, csrf } = await makeSession();
-  return json({ ok: true, csrf }, 200, {
-    'set-cookie': `bd_admin=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}`,
-    'cache-control': 'no-store',
-  });
-}
-
-async function me(request) {
-  const s = await session(request);
+async function me(request, env) {
+  const s = await session(request, env);
   if (!s) return json({ ok: false, error: 'Not signed in.' }, 401, { 'cache-control': 'no-store' });
   return json({ ok: true, csrf: s.csrf }, 200, { 'cache-control': 'no-store' });
 }
 
-function logout() {
-  return json({ ok: true }, 200, {
-    'set-cookie': 'bd_admin=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0',
-    'cache-control': 'no-store',
-  });
-}
-
 async function uploadPhoto(request, env) {
-  const auth = await requireAuth(request, { csrf: true });
+  const auth = await requireAuth(request, env, { csrf: true });
   if (auth.response) return auth.response;
   if (!env.FEEDBACK) return err(503, 'Photo storage is not set up.');
   const contentType = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -641,7 +587,7 @@ async function track(request, env) {
   const ip = clientIp(request);
   const ua = request.headers.get('user-agent') || '';
   // Daily-rotating visitor hash; raw IP/UA are never stored.
-  const visitor = (await sha256Hex(date + ip + ua + PW_HASH)).slice(0, 16);
+  const visitor = (await sha256Hex(date + ip + ua + 'beehive-visitor')).slice(0, 16);
   const cf = request.cf || {};
 
   const key = `an:day:${date}`;
@@ -666,7 +612,7 @@ async function track(request, env) {
 }
 
 async function analytics(request, env, url) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, env);
   if (auth.response) return auth.response;
   let days = parseInt(url.searchParams.get('days') || '30', 10);
   if (!Number.isFinite(days)) days = 30;
@@ -697,90 +643,6 @@ async function analytics(request, env, url) {
   return json({ days: out }, 200, { 'cache-control': 'no-store' });
 }
 
-// ---------- feedback inbox ----------
-// Submissions are written by src/worker.js (unchanged): keys
-//   error:<ISO timestamp>:<rand>       report-an-error form
-//   suggestion:<ISO timestamp>:<rand>  suggest-a-tie / suggest-a-story form
-// values are JSON {kind, message, context, source, name, email, page,
-// receivedAt, country} with KV metadata {kind, context}. Read/archive state
-// is added to the record by the admin actions below (read/archived booleans);
-// the write path never sets them, so new submissions arrive unread.
-
-const FEEDBACK_PREFIXES = ['error:', 'suggestion:'];
-const FEEDBACK_KEY_RE = /^(error|suggestion):.{1,80}:[A-Za-z0-9-]{1,64}$/; // ISO timestamps contain colons
-const FEEDBACK_LIST_CAP = 500;
-
-async function listFeedbackKeys(env) {
-  const keys = [];
-  for (const prefix of FEEDBACK_PREFIXES) {
-    let cursor;
-    do {
-      const page = await env.FEEDBACK.list({ prefix, limit: 1000, cursor });
-      for (const k of page.keys || []) keys.push(k.name);
-      cursor = page.list_complete ? undefined : page.cursor;
-    } while (cursor && keys.length < FEEDBACK_LIST_CAP);
-  }
-  return keys.slice(0, FEEDBACK_LIST_CAP);
-}
-
-async function feedbackInbox(request, env) {
-  const auth = await requireAuth(request);
-  if (auth.response) return auth.response;
-  if (!env.FEEDBACK || typeof env.FEEDBACK.list !== 'function') {
-    return err(503, 'Feedback storage is not set up.');
-  }
-  const keys = await listFeedbackKeys(env);
-  const items = [];
-  for (const key of keys) {
-    let record = null;
-    try { record = JSON.parse((await env.FEEDBACK.get(key)) || 'null'); } catch { record = null; }
-    if (!isPlainObject(record)) continue;
-    items.push({
-      id: key,
-      kind: record.kind === 'error' ? 'error' : 'suggestion',
-      message: typeof record.message === 'string' ? record.message : '',
-      context: typeof record.context === 'string' ? record.context : '',
-      source: typeof record.source === 'string' ? record.source : '',
-      name: typeof record.name === 'string' ? record.name : '',
-      email: typeof record.email === 'string' ? record.email : '',
-      page: typeof record.page === 'string' ? record.page : '',
-      country: typeof record.country === 'string' ? record.country : '',
-      receivedAt: typeof record.receivedAt === 'string' ? record.receivedAt : key.split(':')[1] || '',
-      read: record.read === true,
-      archived: record.archived === true,
-    });
-  }
-  items.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
-  return json({
-    items,
-    unread: items.filter((i) => !i.read && !i.archived).length,
-    total: items.length,
-  }, 200, { 'cache-control': 'no-store' });
-}
-
-// Shared handler for mark-read / archive / delete: {id, value?} + CSRF.
-async function feedbackAction(request, env, action) {
-  const auth = await requireAuth(request, { csrf: true });
-  if (auth.response) return auth.response;
-  if (!env.FEEDBACK) return err(503, 'Feedback storage is not set up.');
-  let body;
-  try { body = await request.json(); } catch { return err(400, 'Body must be JSON.'); }
-  const id = isPlainObject(body) ? body.id : null;
-  if (typeof id !== 'string' || !FEEDBACK_KEY_RE.test(id)) return err(400, 'Invalid submission id.');
-  if (action === 'delete') {
-    await env.FEEDBACK.delete(id);
-    return json({ ok: true });
-  }
-  let record = null;
-  try { record = JSON.parse((await env.FEEDBACK.get(id)) || 'null'); } catch { record = null; }
-  if (!isPlainObject(record)) return err(404, 'Submission not found.');
-  record[action === 'archive' ? 'archived' : 'read'] = body.value !== false;
-  await env.FEEDBACK.put(id, JSON.stringify(record, null, 2), {
-    metadata: { kind: record.kind || id.split(':')[0], context: String(record.context || '').slice(0, 80) },
-  });
-  return json({ ok: true });
-}
-
 // ---------- router ----------
 // Returns a Response for admin/content/track/photo routes, or null for
 // anything else (notably /api/feedback, which atlas.mjs must not capture).
@@ -805,17 +667,9 @@ export async function handleAdmin(request, env, url) {
     if (method !== 'GET' && method !== 'HEAD') return err(405, 'Use GET.');
     return servePhoto(request, env, path.slice('/api/photo/'.length));
   }
-  if (path === '/api/admin/login') {
-    if (method !== 'POST') return err(405, 'Use POST.');
-    return login(request, env);
-  }
   if (path === '/api/admin/me') {
     if (method !== 'GET') return err(405, 'Use GET.');
-    return me(request);
-  }
-  if (path === '/api/admin/logout') {
-    if (method !== 'POST') return err(405, 'Use POST.');
-    return logout();
+    return me(request, env);
   }
   if (path === '/api/admin/content') {
     if (method !== 'PUT') return err(405, 'Use PUT.');
@@ -824,15 +678,6 @@ export async function handleAdmin(request, env, url) {
   if (path === '/api/admin/photo') {
     if (method !== 'POST') return err(405, 'Use POST.');
     return uploadPhoto(request, env);
-  }
-  if (path === '/api/admin/feedback') {
-    if (method !== 'GET') return err(405, 'Use GET.');
-    return feedbackInbox(request, env);
-  }
-  if (path === '/api/admin/feedback/read' || path === '/api/admin/feedback/archive' ||
-      path === '/api/admin/feedback/delete') {
-    if (method !== 'POST') return err(405, 'Use POST.');
-    return feedbackAction(request, env, path.split('/').pop());
   }
   if (path === '/api/admin/analytics') {
     if (method !== 'GET') return err(405, 'Use GET.');

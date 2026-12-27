@@ -15,7 +15,7 @@ Every story lives on a map. Tap a hexagon in Utah to see its stories, with dotte
 - **Featured stories**: one from each inhabited continent (North America, South America, Europe, Africa, Asia, and Oceania), labeled by continent, and integrated into the map panel’s “Choose a place on the map” start state with “Show on map” buttons.
 - **Terminology**: the *atlas* is the whole collection/site; the *map* is the interactive map (and the food map). Nav and headings follow that rule.
 - **Food map** at `/eat` ("Passport not required"): non-chain, internationally focused restaurants, markets, and cultural places across Utah, colored and filtered by continent.
-- **Suggestions and error reports**: a form posts to `/api/feedback`, which stores each note in the `beehive-diplomacy-feedback` KV namespace (Cloudflare dashboard → Storage & Databases → KV).
+- **Suggestions and error reports**: the form sends to the inbox at `alexanderbhill.com/admin`. Story editing opens from there too (Beehive stories); `/admin` here redirects to it.
 - **Shareable links** with their own titles and previews: `/story/hill-afb`, `/country/morocco`, `/site/gsl`, `/world`.
 - **Not indexed by search engines** (`X-Robots-Tag: noindex` and a robots meta tag).
 

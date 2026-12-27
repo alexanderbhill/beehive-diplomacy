@@ -877,7 +877,8 @@
     const btn = fbForm.querySelector("button[type=submit]");
     btn.disabled = true; fbStatus.textContent = "Sending…";
     try {
-      const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+      // Goes to the one inbox for all of Alexander’s sites, at alexanderbhill.com/admin.
+      const r = await fetch("https://alexanderbhill.com/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...data, kind: data.kind === "error" ? "Error report" : "Suggestion" }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !r.headers.get("content-type")?.includes("json")) throw new Error(j.error || "Something went wrong.");
       fbStatus.className="ok"; fbStatus.textContent = "Thank you — your note was sent. The editor reads every one.";
