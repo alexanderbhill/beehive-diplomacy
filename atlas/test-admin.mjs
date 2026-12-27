@@ -1,7 +1,6 @@
 // Node test for atlas/admin.mjs (+ atlas.mjs wiring).
-// Run: ADMIN_TEST_PASSWORD=<password> node atlas/test-admin.mjs
-// The password is read from the environment only; it is never hardcoded.
-// Without it, login-success tests are skipped (the rest still run).
+// Run: node atlas/test-admin.mjs
+// alexanderbhill.com, which checks the one-time sign-in pass, is stood in for below.
 import { handleAdmin } from './admin.mjs';
 import { attachAtlas } from './atlas.mjs';
 
@@ -10,9 +9,11 @@ function check(name, cond, detail = '') {
   console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${cond || !detail ? '' : ' — ' + detail}`);
   if (!cond) failures++;
 }
-function skip(name) {
-  console.log(`SKIP ${name} — set ADMIN_TEST_PASSWORD to run login-success tests`);
-}
+globalThis.fetch = async (url, init) => {
+  const b = JSON.parse(init.body);
+  const ok = String(url) === 'https://alexanderbhill.com/api/ticket' && b.ticket === 'good-pass' && b.site === 'beehive';
+  return Response.json({ ok }, { status: ok ? 200 : 403 });
+};
 
 // In-memory KV mimicking the Workers KV subset admin.mjs uses.
 class FakeKV {
@@ -80,18 +81,15 @@ const jsonReq = (path, method, obj, headers = {}) => req(path, {
   body: JSON.stringify(obj),
 });
 
-const password = process.env.ADMIN_TEST_PASSWORD;
-
 // --- public routes ---
 {
-  const res = await call(req('/admin'));
-  check('GET /admin 200', res.status === 200, `status ${res.status}`);
-  check('GET /admin noindex + no-cache',
-    (res.headers.get('x-robots-tag') || '').includes('noindex') &&
-    (res.headers.get('cache-control') || '').includes('no-cache'));
-  check('GET /admin serves admin.html', (await res.text()).includes('<title>Admin</title>'));
-  const resSlash = await call(req('/admin/'));
-  check('GET /admin/ 200', resSlash.status === 200, `status ${resSlash.status}`);
+  for (const path of ['/admin', '/admin/', '/admin?ticket=bad-pass']) {
+    const res = await call(req(path));
+    check(`GET ${path} signed out goes to the main admin page`, res.status === 302 &&
+      res.headers.get('location') === 'https://alexanderbhill.com/admin#beehive' && !res.headers.get('set-cookie'));
+  }
+  const forged = await call(req('/admin', { headers: { cookie: `bd_admin=${'a'.repeat(64)}` } }));
+  check('made-up session cookie is refused', forged.status === 302);
 }
 {
   const res = await call(req('/api/content'));
@@ -124,37 +122,29 @@ const password = process.env.ADMIN_TEST_PASSWORD;
   check('GET /api/admin/analytics unauthenticated 401', analytics.status === 401);
 }
 
-// --- login: wrong password ---
-{
-  const res = await call(jsonReq('/api/admin/login', 'POST', { password: 'definitely-wrong' },
-    { 'cf-connecting-ip': '203.0.113.1' }));
-  check('login wrong password 401', res.status === 401, `status ${res.status}`);
-}
-
 let cookie = null;
 let csrf = null;
-if (!password) {
-  skip('login right password, me, PUT content, photo, analytics, logout');
-} else {
-  // --- login: right password ---
-  const res = await call(jsonReq('/api/admin/login', 'POST', { password },
-    { 'cf-connecting-ip': '203.0.113.1' }));
-  const body = await res.json();
+{
+  // --- one-time pass from the main admin page ---
+  const res = await call(req('/admin?ticket=good-pass'));
   const setCookie = res.headers.get('set-cookie') || '';
-  check('login right password 200 + ok + csrf',
-    res.status === 200 && body.ok === true && typeof body.csrf === 'string' && body.csrf.length > 0,
-    `status ${res.status}`);
-  check('login cookie attrs (HttpOnly Secure SameSite=Lax Path=/ Max-Age=604800)',
+  check('good pass 302 to /admin', res.status === 302 && res.headers.get('location') === '/admin');
+  check('session cookie attrs (HttpOnly Secure SameSite=Lax Path=/ Max-Age=604800)',
     setCookie.startsWith('bd_admin=') && setCookie.includes('HttpOnly') &&
     setCookie.includes('Secure') && setCookie.includes('SameSite=Lax') &&
     setCookie.includes('Path=/') && setCookie.includes('Max-Age=604800'), setCookie);
   cookie = setCookie.split(';')[0];
-  csrf = body.csrf;
+  const page = await call(req('/admin', { headers: { cookie } }));
+  check('GET /admin signed in 200, noindex, only framed by the main site', page.status === 200 &&
+    (page.headers.get('x-robots-tag') || '').includes('noindex') &&
+    page.headers.get('content-security-policy') === 'frame-ancestors https://alexanderbhill.com' &&
+    (await page.text()).includes('<title>Admin</title>'));
 
   const me = await call(req('/api/admin/me', { headers: { cookie } }));
   const meBody = await me.json();
-  check('GET /api/admin/me with cookie 200 + same csrf',
-    me.status === 200 && meBody.ok === true && meBody.csrf === csrf);
+  check('GET /api/admin/me with cookie 200 + csrf',
+    me.status === 200 && meBody.ok === true && /^[0-9a-f]{64}$/.test(meBody.csrf));
+  csrf = meBody.csrf;
 
   // --- content PUT: CSRF + sanitization ---
   const badCsrf = await call(jsonReq('/api/admin/content', 'PUT', { featured: [] },
@@ -321,9 +311,7 @@ if (!password) {
     !JSON.stringify(day).includes('203.0.113') && !JSON.stringify(day).includes('Mozilla'));
 }
 
-if (!password) {
-  skip('analytics endpoint + logout + rate limit');
-} else {
+{
   const res = await call(req('/api/admin/analytics?days=30', { headers: { cookie } }));
   const body = await res.json();
   const today = body.days[body.days.length - 1];
@@ -331,81 +319,6 @@ if (!password) {
     res.status === 200 && body.days.length === 30 &&
     today.views === 2 && today.visitors === 2 && today.countries.US === 2,
     JSON.stringify(today));
-
-  // --- feedback inbox: seeded as src/worker.js writes it ---
-  const seed = (key, record) => kv.put(key, JSON.stringify(record, null, 2),
-    { metadata: { kind: record.kind, context: record.context.slice(0, 80) } });
-  await seed('error:2026-12-20T10:00:00.000Z:abcd1234', {
-    kind: 'error', message: 'The Bolshoi date is wrong.', context: 'Story: The Night at the Bolshoi',
-    source: '', name: 'Reader One', email: 'one@example.com', page: '/story/choir',
-    receivedAt: '2026-12-20T10:00:00.000Z', country: 'US',
-  });
-  await seed('suggestion:2026-12-21T09:30:00.000Z:efgh5678', {
-    kind: 'suggestion', message: 'Utah and Bhutan both have archery diplomacy!',
-    context: '', source: 'https://example.com/archery', name: '', email: '',
-    page: '/', receivedAt: '2026-12-21T09:30:00.000Z', country: 'BT',
-  });
-  await seed('suggestion:2026-12-19T08:00:00.000Z:ijkl9012', {
-    kind: 'suggestion', message: 'Old idea, already handled.', context: '', source: '',
-    name: '', email: '', page: '/', receivedAt: '2026-12-19T08:00:00.000Z', country: 'US',
-    read: true, archived: true,
-  });
-  await kv.put('rl:203.0.113.1', '3'); // rate-limit key must not appear
-
-  const inboxUnauth = await call(req('/api/admin/feedback'));
-  check('GET /api/admin/feedback unauthenticated 401', inboxUnauth.status === 401);
-  const inbox = await (await call(req('/api/admin/feedback', { headers: { cookie } }))).json();
-  check('inbox lists 3 submissions newest-first, unread=2',
-    inbox.total === 3 && inbox.unread === 2 &&
-    inbox.items[0].kind === 'suggestion' && inbox.items[1].kind === 'error' &&
-    inbox.items[2].archived === true, JSON.stringify(inbox.items?.map((i) => i.id)));
-  check('inbox carries message/context/contact/page',
-    inbox.items[1].message.includes('Bolshoi') &&
-    inbox.items[1].context.includes('Night at the Bolshoi') &&
-    inbox.items[1].email === 'one@example.com' && inbox.items[1].page === '/story/choir');
-
-  const errId = inbox.items[1].id;
-  const badCsrfFb = await call(jsonReq('/api/admin/feedback/read', 'POST',
-    { id: errId, value: true }, { cookie, 'x-csrf': 'bogus' }));
-  check('feedback read bad CSRF 403', badCsrfFb.status === 403);
-  const badId = await call(jsonReq('/api/admin/feedback/delete', 'POST',
-    { id: 'adm:content' }, { cookie, 'x-csrf': csrf }));
-  check('feedback delete rejects non-feedback key 400', badId.status === 400);
-  const markRead = await call(jsonReq('/api/admin/feedback/read', 'POST',
-    { id: errId, value: true }, { cookie, 'x-csrf': csrf }));
-  const afterRead = await (await call(req('/api/admin/feedback', { headers: { cookie } }))).json();
-  check('mark read persists, unread drops to 1',
-    markRead.status === 200 && afterRead.unread === 1 &&
-    afterRead.items.find((i) => i.id === errId).read === true);
-  const archive = await call(jsonReq('/api/admin/feedback/archive', 'POST',
-    { id: errId, value: true }, { cookie, 'x-csrf': csrf }));
-  const afterArchive = await (await call(req('/api/admin/feedback', { headers: { cookie } }))).json();
-  check('archive persists', archive.status === 200 &&
-    afterArchive.items.find((i) => i.id === errId).archived === true);
-  const del = await call(jsonReq('/api/admin/feedback/delete', 'POST',
-    { id: errId }, { cookie, 'x-csrf': csrf }));
-  const afterDelete = await (await call(req('/api/admin/feedback', { headers: { cookie } }))).json();
-  check('delete removes submission', del.status === 200 && afterDelete.total === 2 &&
-    !afterDelete.items.some((i) => i.id === errId));
-
-  // --- logout clears the cookie; me without it is 401 ---
-  const out = await call(req('/api/admin/logout', {
-    method: 'POST', headers: { cookie, 'x-csrf': csrf },
-  }));
-  const clearCookie = out.headers.get('set-cookie') || '';
-  check('POST /api/admin/logout clears cookie',
-    out.status === 200 && clearCookie.startsWith('bd_admin=;') && clearCookie.includes('Max-Age=0'),
-    clearCookie);
-  const meAfter = await call(req('/api/admin/me')); // browser now sends no cookie
-  check('GET /api/admin/me after logout 401', meAfter.status === 401);
-
-  // --- rate limit: 10 failures/hour/IP, then 429 ---
-  let last = null;
-  for (let i = 0; i < 11; i++) {
-    last = await call(jsonReq('/api/admin/login', 'POST', { password: 'wrong-' + i },
-      { 'cf-connecting-ip': '198.51.100.99' }));
-  }
-  check('login rate limit 429 after 10 failures', last.status === 429, `status ${last.status}`);
 }
 
 // --- atlas.mjs wiring: admin captured, feedback untouched ---

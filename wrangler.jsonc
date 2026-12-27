@@ -12,8 +12,8 @@
     "html_handling": "none",
     "run_worker_first": true
   },
-  // Suggestions and error reports. View them in the Cloudflare dashboard:
-  // Storage & Databases → KV → beehive-diplomacy-feedback.
+  // Story edits, uploaded photos, visitor numbers and editor sessions. (New suggestions and error reports go to
+  // alexanderbhill.com/admin; older ones stay here and were copied there.)
   "kv_namespaces": [
     { "binding": "FEEDBACK", "id": "609db1342c774386b17219cb67938df4" }
   ],

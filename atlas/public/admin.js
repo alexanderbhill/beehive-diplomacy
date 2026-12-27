@@ -1,9 +1,7 @@
 /* Beehive Diplomacy — admin UI.
  *
  * Talks to the admin API:
- *   POST /api/admin/login {password}        -> {ok, csrf} + session cookie
  *   GET  /api/admin/me                      -> {ok, csrf} | 401
- *   POST /api/admin/logout
  *   GET  /api/content                       -> the whole editable overlay
  *   PUT  /api/admin/content   (x-csrf)      -> saves the whole overlay
  *   POST /api/admin/photo     (x-csrf, raw image bytes) -> {url}
@@ -286,67 +284,15 @@
     .catch(() => { /* keep cached preview */ });
 
   /* ---------------- Login / session ---------------- */
-  const loginView = $("#login-view"), appView = $("#app-view"), logoutBtn = $("#logout-btn");
-
-  function showLogin(message) {
-    appView.hidden = true;
-    logoutBtn.hidden = true;
-    loginView.hidden = false;
-    const err = $("#login-error");
-    if (message) { err.textContent = message; err.hidden = false; }
-    else err.hidden = true;
-    $("#login-password").focus();
-  }
+  // Signing in happens on alexanderbhill.com/admin, which opens this editor.
+  const HUB = "https://alexanderbhill.com/admin#beehive";
+  const appView = $("#app-view");
   function sessionExpired() {
-    csrf = null;
-    showLogin("Your session has expired. Log in again to keep editing.");
+    toast("Your session ended, so this didn’t save. Copy anything you need, then open Beehive stories again from the admin page.", true);
   }
-
-  $("#login-form").addEventListener("submit", async e => {
-    e.preventDefault();
-    const btn = $("#login-submit"), err = $("#login-error");
-    err.hidden = true;
-    btn.disabled = true;
-    btn.textContent = "Logging in…";
-    try {
-      const data = await api("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: $("#login-password").value })
-      });
-      csrf = data.csrf || null;
-      $("#login-password").value = "";
-      await enterApp();
-    } catch (ex) {
-      let msg;
-      if (ex.status === 401) msg = "That password didn't work. Try again.";
-      else if (ex.status === 429) {
-        msg = "Too many attempts. Wait a few minutes before trying again" +
-          (ex.retryAfter ? " (about " + ex.retryAfter + " seconds)." : ".");
-      } else msg = ex.message;
-      err.textContent = msg;
-      err.hidden = false;
-      $("#login-password").select();
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "Log in";
-    }
-  });
-
-  logoutBtn.addEventListener("click", async () => {
-    try { await api("/api/admin/logout", { method: "POST" }); } catch (e) { /* still leave */ }
-    csrf = null;
-    content = null;
-    dirtyEditors.clear();
-    paintSiteTheme();
-    showLogin();
-    toast("Logged out.");
-  });
 
   async function enterApp() {
-    loginView.hidden = true;
     appView.hidden = false;
-    logoutBtn.hidden = false;
     try {
       content = normalizeContent(await api("/api/content"));
     } catch (err) {
@@ -360,20 +306,19 @@
     renderList("people");
     renderList("restaurants");
     loadAnalytics();
-    loadInbox();
     // Default dish-photo captions, so the editor can show what the site prints.
     fetch("/eats-photos/credits.json", { credentials: "same-origin" })
       .then(r => (r.ok ? r.json() : {}))
       .then(c => { eatCredits = c || {}; })
       .catch(() => { /* captions just won't preview */ });
     const tab = (location.hash || "").replace("#", "");
-    if (["inbox", "analytics", "featured", "stories", "people", "restaurants"].includes(tab)) switchTab(tab);
+    if (["analytics", "featured", "stories", "people", "restaurants"].includes(tab)) switchTab(tab);
   }
 
   /* ---------------- Tabs ---------------- */
   function switchTab(name) {
     $$(".tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"));
-    ["inbox", "analytics", "featured", "stories", "people", "restaurants"].forEach(n => {
+    ["analytics", "featured", "stories", "people", "restaurants"].forEach(n => {
       $("#panel-" + n).hidden = n !== name;
     });
     if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
@@ -386,109 +331,6 @@
       e.returnValue = "";
     }
   });
-
-  /* ---------------- Inbox (form submissions) ---------------- */
-  let inboxItems = [];
-  let inboxFilter = "";
-  const KIND_LABEL = { error: "Error report", suggestion: "Idea / tie" };
-
-  function paintInboxBadge(unread) {
-    const badge = $("#inbox-badge");
-    badge.hidden = !unread;
-    badge.textContent = unread > 99 ? "99+" : String(unread || "");
-  }
-
-  async function loadInbox() {
-    const body = $("#inbox-body");
-    let data;
-    try {
-      data = await api("/api/admin/feedback");
-    } catch (err) {
-      if (err.status === 401) { sessionExpired(); return; }
-      body.innerHTML = '<div class="empty-state">Inbox could not be loaded (' + esc(err.message) + ').</div>';
-      return;
-    }
-    inboxItems = Array.isArray(data.items) ? data.items : [];
-    paintInboxBadge(data.unread || 0);
-    renderInbox();
-  }
-  $("#inbox-refresh").addEventListener("click", loadInbox);
-  $$("[data-inbox-filter]").forEach(b => b.addEventListener("click", () => {
-    inboxFilter = b.dataset.inboxFilter;
-    $$("[data-inbox-filter]").forEach(x =>
-      x.setAttribute("aria-pressed", x.dataset.inboxFilter === inboxFilter ? "true" : "false"));
-    renderInbox();
-  }));
-  $("#inbox-show-archived").addEventListener("change", renderInbox);
-
-  function renderInbox() {
-    const showArchived = $("#inbox-show-archived").checked;
-    const shown = inboxItems.filter(i =>
-      (!inboxFilter || i.kind === inboxFilter) && (showArchived || !i.archived));
-    const unread = inboxItems.filter(i => !i.read && !i.archived).length;
-    $("#inbox-count").textContent = shown.length + " of " + inboxItems.length + " shown" +
-      (unread ? " · " + unread + " unread" : "");
-    const body = $("#inbox-body");
-    if (!shown.length) {
-      body.innerHTML = '<div class="empty-state">' +
-        (inboxItems.length ? "Nothing matches that filter." :
-          "No submissions yet — fixes, errors, and ideas people send will land here.") + "</div>";
-      return;
-    }
-    body.innerHTML = '<ul class="inbox-list">' + shown.map(i => {
-      const when = i.receivedAt ? new Date(i.receivedAt) : null;
-      const whenText = when && !isNaN(when)
-        ? when.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "";
-      const contact = [i.name, i.email].filter(Boolean).join(" · ");
-      const meta = [contact, i.page, i.country].filter(Boolean).join(" · ");
-      return '<li class="inbox-item' + (i.read ? "" : " unread") + (i.archived ? " is-archived" : "") +
-        '" data-id="' + esc(i.id) + '">' +
-        '<div class="inbox-head"><span class="inbox-kind ' + esc(i.kind) + '">' +
-        esc(KIND_LABEL[i.kind] || i.kind) + "</span>" +
-        (i.read ? "" : '<span class="badge teal">New</span>') +
-        (i.archived ? '<span class="badge">Archived</span>' : "") +
-        '<span class="inbox-when">' + esc(whenText) + "</span></div>" +
-        (i.context ? '<p class="inbox-context">' + esc(i.context) + "</p>" : "") +
-        '<p class="inbox-message">' + esc(i.message) + "</p>" +
-        (i.source ? '<p class="inbox-meta">Source: ' + esc(i.source) + "</p>" : "") +
-        (meta ? '<p class="inbox-meta">' + esc(meta) +
-          (i.email ? ' — <a href="mailto:' + esc(i.email) + '">reply by email</a>' : "") + "</p>" : "") +
-        '<div class="inbox-actions">' +
-        '<button type="button" class="small-btn" data-act="read">' +
-        (i.read ? "Mark unread" : "Mark read") + "</button>" +
-        '<button type="button" class="small-btn" data-act="archive">' +
-        (i.archived ? "Unarchive" : "Archive") + "</button>" +
-        '<button type="button" class="small-btn danger" data-act="delete">Delete</button>' +
-        "</div></li>";
-    }).join("") + "</ul>";
-    $$(".inbox-item", body).forEach(li => {
-      const item = inboxItems.find(i => i.id === li.dataset.id);
-      $$("[data-act]", li).forEach(btn => btn.addEventListener("click", async () => {
-        const act = btn.dataset.act;
-        if (act === "delete" && !confirm("Delete this submission for good?")) return;
-        btn.disabled = true;
-        try {
-          await api("/api/admin/feedback/" + act, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(act === "delete" ? { id: item.id }
-              : { id: item.id, value: act === "read" ? !item.read : !item.archived })
-          });
-          if (act === "delete") inboxItems = inboxItems.filter(i => i.id !== item.id);
-          else if (act === "read") item.read = !item.read;
-          else item.archived = !item.archived;
-          paintInboxBadge(inboxItems.filter(i => !i.read && !i.archived).length);
-          renderInbox();
-          toast(act === "delete" ? "Deleted." : act === "archive"
-            ? (item.archived ? "Archived." : "Unarchived.")
-            : (item.read ? "Marked read." : "Marked unread."));
-        } catch (err) {
-          if (err.status === 401) sessionExpired();
-          else { toast("That didn't save: " + err.message, true); btn.disabled = false; }
-        }
-      }));
-    });
-  }
 
   /* ---------------- Analytics ---------------- */
   async function loadAnalytics() {
@@ -1643,8 +1485,8 @@
         return;
       }
     } catch (e) {
-      /* 401 (not logged in) or API not deployed yet — show the login form. */
+      /* not signed in */
     }
-    showLogin();
+    window.top.location.href = HUB;
   })();
 })();

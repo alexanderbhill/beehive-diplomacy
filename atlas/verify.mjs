@@ -87,13 +87,11 @@ assert.ok(appJs.includes('/api/track')&&eatJs.includes('/api/track'),'analytics 
 for(const f of ['/admin.html','/admin.js','/admin.css'])assert.ok(files.includes(f),'admin asset '+f);
 {
   const adminRes=await test('/admin',mock);
-  assert.equal(adminRes.status,200,'/admin serves');
-  assert.ok((await adminRes.text()).includes('admin.js'),'/admin loads admin.js');
+  assert.equal(adminRes.status,302,'/admin signed out goes to the main admin page');
   const content=await (await test('/api/content',mock)).json();
   assert.deepEqual(content,{theme:'auto',featured:null,stories:{},eats:{},addedStories:[],addedEats:[],sites:[],countries:[]},'/api/content default without KV (theme auto)');
   assert.equal((await test('/api/admin/me',mock)).status,401,'admin me unauthenticated');
   assert.equal((await test('/api/admin/analytics',mock)).status,401,'analytics unauthenticated');
-  assert.equal((await test('/api/admin/feedback',mock)).status,401,'inbox unauthenticated');
 }
 assert.ok(appJs.includes('overrides.sites')&&appJs.includes('overrides.countries')&&appJs.includes('o.pillar')&&appJs.includes('o.countries'),'topic/place/countries overrides merge');
 assert.ok(eatJs.includes('o.continent')&&eatJs.includes('o.county'),'restaurant field overrides merge');
