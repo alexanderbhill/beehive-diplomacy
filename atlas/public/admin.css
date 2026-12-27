@@ -338,3 +338,12 @@ input[type="file"] { font: inherit; max-width: 100%; }
 .inbox-message { white-space: pre-wrap; margin: 0 0 10px; line-height: 1.55; }
 .inbox-meta { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; overflow-wrap: anywhere; }
 .inbox-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Phones: the header wraps instead of running off the side. */
+@media (max-width: 680px) {
+  .top { flex-wrap: wrap; gap: 8px 12px; }
+  .top-actions { width: 100%; }
+  .theme-control { width: 100%; justify-content: space-between; }
+  .theme-control > :first-child { white-space: nowrap; }
+  .theme-seg button { white-space: nowrap; }
+}
