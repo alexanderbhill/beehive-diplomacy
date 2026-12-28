@@ -265,13 +265,8 @@
   $("#show-credits").addEventListener("click", () => {
     $("#credit-list").innerHTML =
       `<p>The three-dishes illustration and the bee-and-globe logo were created for this atlas. ` +
-      `Dish photographs below are from Wikimedia Commons and show a classic of each cuisine, ` +
-      `photographed elsewhere &mdash; not the listed kitchen&rsquo;s own plate. Each was resized for the web.</p>` +
-      Object.values(credits).sort((a, b) => a.cuisine.localeCompare(b.cuisine)).map(c =>
-        `<div><img loading="lazy" src="/eats-photos/${c.file}" alt="">
-          <p><b>${esc(c.dish)}</b> (${esc(c.cuisine)})<br>${esc(c.credit)} ·
-          <a href="${c.source}" target="_blank" rel="noopener">Wikimedia Commons</a> ·
-          <a href="${c.licenseUrl}" target="_blank" rel="noopener">${esc(c.license)}</a></p></div>`).join("");
+      `Dish photographs show food from the listed kitchens &mdash; in one case, the restaurant ` +
+      `sharing the market&rsquo;s address. Each caption credits its source, with a link.</p>`;
     dialog.showModal();
   });
 
