@@ -16,17 +16,34 @@
   })();
 
   // ---------- Admin overrides (GET /api/content; failure = render as built) ----------
-  // Fetched before first render, but never block the page for more than ~800ms.
+  // The overlay carries the real photos/captions, so wait for it: a cold
+  // /api/content can take well over a second, and giving up early renders
+  // the built-in fallback photos with "not this kitchen's plate" captions.
+  // Static page content is already visible while this resolves. One retry
+  // on a fast failure; if the network is truly down, fall back to the last
+  // overlay this browser saw (sessionStorage) rather than the built-ins.
   const creditsData = fetch("/eats-photos/credits.json").then(r => r.json()).catch(() => ({}));
   const overrides = await (async () => {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 800);
+    const deadline = Date.now() + 8000;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), Math.max(0, deadline - Date.now()));
+      try {
+        const r = await fetch("/api/content", { signal: ctl.signal });
+        if (!r.ok) throw new Error(r.status);
+        const j = await r.json();
+        if (!j || typeof j !== "object") throw new Error("bad content");
+        try { sessionStorage.setItem("bd-content", JSON.stringify(j)); } catch {}
+        return j;
+      } catch {
+        if (Date.now() >= deadline) break;
+        await new Promise(res => setTimeout(res, 300));
+      } finally { clearTimeout(timer); }
+    }
     try {
-      const r = await fetch("/api/content", { signal: ctl.signal });
-      if (!r.ok) return null;
-      const j = await r.json();
-      return j && typeof j === "object" ? j : null;
-    } catch { return null; } finally { clearTimeout(timer); }
+      const cached = JSON.parse(sessionStorage.getItem("bd-content") || "null");
+      return cached && typeof cached === "object" ? cached : null;
+    } catch { return null; }
   })();
 
   const { eatSources } = BD;
