@@ -60,7 +60,8 @@ BD.stories.push(
       ["Moon's Rare Books: Generations Humanitarian", "https://moons-rare-books.myshopify.com/pages/generations-humanitarian"],
       ["Moon's Rare Books: Show and Tell events", "https://moons-rare-books.myshopify.com/pages/show-tells"],
       ["Moon's Rare Books: About", "https://moons-rare-books.myshopify.com/pages/about"],
-      ["Daily Universe: Moon's Rare Books showcases rare items (2024)", "https://universe.byu.edu/2024/06/25/moons-rare-books-showcases-rare-items/"]
+      ["Daily Universe: Moon's Rare Books showcases rare items (2024)", "https://universe.byu.edu/2024/06/25/moons-rare-books-showcases-rare-items/"],
+      ["Deseret News: The Utah bookstore attracting the Jonas Brothers (2026)", "https://www.deseret.com/entertainment/2026/12/30/utah-bookstore-moons-rare-books-attracts-jonas-brothers-andy-serkis-the-chosen-and-millions-of-followers/"]
     ]
   },
   {
